@@ -22,6 +22,7 @@ const mainStack: TechItem[] = [
   { i: "go", key: "go", alt: "Go" },
   { i: "nextjs", key: "nextjs", alt: "Next.js" },
   { i: "postgres", key: "postgres", alt: "PostgreSQL" },
+  { i: "tanstack", key: "tanstack", alt: "TanStack", customSrc: "https://cdn.simpleicons.org/tanstack" },
   { i: "aws", key: "aws", alt: "AWS" },
 ];
 
@@ -66,7 +67,6 @@ const workedWithStack: TechItem[] = [
   { i: "drizzle", key: "drizzle", alt: "Drizzle ORM", customSrc: "https://cdn.simpleicons.org/drizzle" },
   { i: "digitalocean", key: "digitalocean", alt: "DigitalOcean", customSrc: "https://cdn.simpleicons.org/digitalocean" },
   { i: "fastify", key: "fastify", alt: "Fastify", customSrc: "https://cdn.simpleicons.org/fastify/F6E5C6" },
-  { i: "tanstack", key: "tanstack", alt: "TanStack", customSrc: "https://cdn.simpleicons.org/tanstack" },
   { i: "huggingface", key: "huggingface", alt: "Hugging Face", customSrc: "https://huggingface.co/front/assets/huggingface_logo-noborder.svg" },
   { i: "tavily", key: "tavily", alt: "Tavily", customSrc: "https://www.google.com/s2/favicons?domain=tavily.com&sz=64" },
   { i: "zustand", key: "zustand", alt: "Zustand", customSrc: "https://www.google.com/s2/favicons?domain=zustand-demo.pmnd.rs&sz=64" },

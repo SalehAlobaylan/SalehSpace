@@ -561,7 +561,7 @@ export const en: Translation = {
     js: "Used it primarily in production served more than 20k monthly active user with it",
     go: "built with it many scalable production-ready Services and systems, 'one of them will be connected with this website soon:)'",
     nextjs:
-      "I'm not a frontend engineer but if I'm fullstacking I'm using Next.js.",
+      "Most of my apps are built with it.",
     postgres:
       "used it for production, served with it more than 20k monthly active users.",
     prisma: "ORM option I use with TypeScript projects.",
