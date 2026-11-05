@@ -16,6 +16,17 @@ function getSecret(): string {
   return secret;
 }
 
+/** Transitional compat: accept pre-signed-token cookies (raw AUTH_SECRET, or ADMIN_PIN when secret unset). */
+function isLegacySessionToken(token: string | null | undefined): boolean {
+  if (!token) return false;
+  const secret = process.env.AUTH_SECRET;
+  const candidates = [
+    secret && secret !== "default-secret-change-me" ? secret : null,
+    process.env.ADMIN_PIN,
+  ].filter((v): v is string => Boolean(v));
+  return candidates.some((candidate) => candidate === token);
+}
+
 /** Issues an HMAC-signed session token: v1.<exp>.<sig> — the cookie no longer equals the secret. */
 export async function issueSession(): Promise<void> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
@@ -35,6 +46,7 @@ export async function issueSession(): Promise<void> {
 
 export function validateSessionToken(token: string | null | undefined): boolean {
   if (!token) return false;
+  if (isLegacySessionToken(token)) return true; // transitional: old raw-secret cookies survive upgrade
   try {
     const parts = token.split(".");
     if (parts.length !== 3 || parts[0] !== "v1") return false;
@@ -65,8 +77,38 @@ export async function clearSession(): Promise<void> {
 
 /** Checks a raw cookie header value (for use in API routes without await cookies()). */
 export function isAuthenticatedRequest(request: Request): boolean {
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]*)`));
-  const token = match ? decodeURIComponent(match[1]) : null;
-  return validateSessionToken(token);
+  // Browsers/commas: split on ';' and walk each pair — handles multiple Cookie headers merged with commas.
+  const headers: string[] = [];
+  const getSetCookie = (request.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+  if (typeof getSetCookie === "function") {
+    headers.push(...getSetCookie.call(request.headers));
+  }
+  const rawCookie = request.headers.get("cookie") || "";
+  if (rawCookie) headers.push(rawCookie);
+
+  for (const header of headers) {
+    const segments = header.split(";");
+    for (const segment of segments) {
+      const trimmed = segment.trim();
+      // A merged Cookie header joins raw pairs with ", " — handle comma-joined segments too.
+      const subSegments = trimmed.split(",");
+      for (const sub of subSegments) {
+        const piece = sub.trim();
+        if (!piece.toLowerCase().startsWith(`${SESSION_COOKIE.toLowerCase()}="`)) continue;
+        const eq = piece.indexOf("=");
+        const name = piece.slice(0, eq).trim();
+        if (name !== SESSION_COOKIE) continue;
+        let value = piece.slice(eq + 1).trim();
+        if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+        let token: string | null = null;
+        try {
+          token = decodeURIComponent(value);
+        } catch {
+          token = value;
+        }
+        if (validateSessionToken(token)) return true;
+      }
+    }
+  }
+  return false;
 }

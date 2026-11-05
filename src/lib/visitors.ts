@@ -89,56 +89,118 @@ export async function getVisitorStats(): Promise<VisitorStats> {
     };
   }
 
-  const [totalRow] = await db<{ count: number; visits: number }[]>`
-    SELECT COUNT(*)::int AS count,
-           COALESCE(SUM(visit_count), 0)::int AS visits
-    FROM visitors
-  `;
+  // Schema-version detection: if the migration hasn't been applied, fall back to the
+  // legacy column set so the admin panel shows 0s instead of 500-ing into invisibility.
+  let hasNewSchema = true;
+  try {
+    await db`SELECT visit_count, first_seen_at, last_seen_at, region, city, device, os, is_bot FROM visitors LIMIT 0`;
+  } catch {
+    hasNewSchema = false;
+  }
 
-  const [returningRow] = await db<{ count: number }[]>`
-    SELECT COUNT(*)::int AS count FROM visitors WHERE visit_count > 1
-  `;
+  if (!hasNewSchema) {
+    return getVisitorStatsLegacy(db);
+  }
 
-  const [todayRow] = await db<{ count: number }[]>`
-    SELECT COUNT(*)::int AS count
-    FROM visitors WHERE last_seen_at >= CURRENT_DATE
-  `;
+  try {
+    const [totalRow] = await db<{ count: number; visits: number }[]>`
+      SELECT COUNT(*)::int AS count,
+             COALESCE(SUM(visit_count), 0)::int AS visits
+      FROM visitors
+    `;
 
-  const [botsRow] = await db<{ count: number }[]>`
-    SELECT COUNT(*)::int AS count FROM visit_events WHERE is_bot = true
-  `;
+    const [returningRow] = await db<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM visitors WHERE visit_count > 1
+    `;
 
-  const geoTop = await db<GeoSlice[]>`
-    SELECT COALESCE(country, 'Unknown') AS country, COUNT(*)::int AS count
-    FROM visitors
-    GROUP BY 1 ORDER BY count DESC LIMIT 10
-  `;
+    const [todayRow] = await db<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count
+      FROM visitors WHERE last_seen_at >= CURRENT_DATE
+    `;
 
-  const recentVisitors = await db<Visitor[]>`
-    SELECT
-      id::int,
-      ip_address::text,
-      user_agent,
-      country,
-      first_seen_at::text,
-      last_seen_at::text,
-      last_seen_at::text AS visited_at,
-      visit_count::int,
-      device,
-      os,
-      is_bot
-    FROM visitors
-    ORDER BY last_seen_at DESC
-    LIMIT 100
-  `;
+    const [botsRow] = await db<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM visit_events WHERE is_bot = true
+    `;
 
-  return {
-    totalVisits: totalRow?.visits || 0,
-    uniqueVisitors: totalRow?.count || 0,
-    returningVisitors: returningRow?.count || 0,
-    botsFiltered: botsRow?.count || 0,
-    visitorsToday: todayRow?.count || 0,
-    geoTop: geoTop || [],
-    recentVisitors,
+    const geoTop = await db<GeoSlice[]>`
+      SELECT COALESCE(country, 'Unknown') AS country, COUNT(*)::int AS count
+      FROM visitors
+      GROUP BY 1 ORDER BY count DESC LIMIT 10
+    `;
+
+    const recentVisitors = await db<Visitor[]>`
+      SELECT
+        id::int,
+        ip_address::text,
+        user_agent,
+        country,
+        first_seen_at::text,
+        last_seen_at::text,
+        last_seen_at::text AS visited_at,
+        visit_count::int,
+        device,
+        os,
+        is_bot
+      FROM visitors
+      ORDER BY last_seen_at DESC
+      LIMIT 100
+    `;
+
+    return {
+      totalVisits: totalRow?.visits || 0,
+      uniqueVisitors: totalRow?.count || 0,
+      returningVisitors: returningRow?.count || 0,
+      botsFiltered: botsRow?.count || 0,
+      visitorsToday: todayRow?.count || 0,
+      geoTop: geoTop || [],
+      recentVisitors,
+    };
+  } catch (error) {
+    console.error("getVisitorStats (new schema) failed, falling back to legacy:", error);
+    return getVisitorStatsLegacy(db);
+  }
+}
+
+async function getVisitorStatsLegacy(db: ReturnType<typeof getDbOrNull>): Promise<VisitorStats> {
+  const empty = {
+    totalVisits: 0,
+    uniqueVisitors: 0,
+    returningVisitors: 0,
+    botsFiltered: 0,
+    visitorsToday: 0,
+    geoTop: [] as GeoSlice[],
+    recentVisitors: [] as Visitor[],
   };
+  if (!db) return empty;
+  try {
+    const [totalRow] = await db<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM visitors
+    `;
+    const recentVisitors = await db<Visitor[]>`
+      SELECT
+        id::int,
+        ip_address::text,
+        user_agent,
+        country,
+        visited_at::text AS first_seen_at,
+        visited_at::text AS last_seen_at,
+        visited_at::text,
+        1::int AS visit_count,
+        NULL::text AS device,
+        NULL::text AS os,
+        false AS is_bot
+      FROM visitors
+      ORDER BY visited_at DESC
+      LIMIT 100
+    `;
+    return {
+      ...empty,
+      totalVisits: totalRow?.count || 0,
+      uniqueVisitors: totalRow?.count || 0,
+      recentVisitors,
+    };
+  } catch (legacyError) {
+    console.error("getVisitorStats (legacy) failed:", legacyError);
+    return empty;
+  }
 }
