@@ -3,21 +3,33 @@
 import { useAuth } from "@/lib/authContext";
 import { useEffect, useState } from "react";
 
-interface VisitorStats {
+interface VisitorStatsData {
   totalVisits: number;
   uniqueVisitors: number;
+  returningVisitors: number;
+  botsFiltered: number;
+  visitorsToday: number;
+  geoTop: Array<{ country: string; count: number }>;
   recentVisitors: Array<{
     id: number;
     ip_address: string;
-    user_agent: string;
+    user_agent: string | null;
+    country: string | null;
+    first_seen_at: string;
+    last_seen_at: string;
     visited_at: string;
+    visit_count: number;
+    device: string | null;
+    os: string | null;
+    is_bot: boolean;
   }>;
 }
 
 export default function VisitorStats({ locale }: { locale: "en" | "ar" }) {
   const { isAuthenticated } = useAuth();
-  const [stats, setStats] = useState<VisitorStats | null>(null);
+  const [stats, setStats] = useState<VisitorStatsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -46,47 +58,81 @@ export default function VisitorStats({ locale }: { locale: "en" | "ar" }) {
   if (isLoading) return null;
   if (!stats) return null;
 
+  const ar = locale === "ar";
+  const visible = showAll ? stats.recentVisitors : stats.recentVisitors.slice(0, 5);
+  const humanCount: string[] = [
+    ar ? "زيارات كلي" : "Total visits",
+    ar ? "زوار فريدون" : "Unique visitors",
+    ar ? "عائدون" : "Returning",
+    ar ? "اليوم" : "Today",
+    ar ? "بوتات مستثناة" : "Bots filtered",
+  ];
+
   return (
-    <div className="fixed bottom-20 left-4 bg-[#F6E5C6]/10 backdrop-blur-sm border border-[#F6E5C6]/20 rounded-xl p-4 max-w-sm z-40">
+    <div className="fixed bottom-20 left-4 bg-[#F6E5C6]/10 backdrop-blur-sm border border-[#F6E5C6]/20 rounded-xl p-4 max-w-sm z-40 max-h-[70vh] overflow-y-auto">
       <h3 className="text-lg font-bold text-[#F6E5C6] mb-3">
-        {locale === "ar" ? "إحصائيات الزوار" : "Visitor Statistics"}
+        {ar ? "إحصائيات الزوار" : "Visitor Statistics"}
       </h3>
-      
-      <div className="space-y-2 text-sm">
-        <div className="flex justify-between">
-          <span className="text-[#F6E5C6]/70">
-            {locale === "ar" ? "إجمالي الزيارات:" : "Total Visits:"}
-          </span>
-          <span className="text-[#FFB703] font-bold">{stats.totalVisits}</span>
-        </div>
-        
-        <div className="flex justify-between">
-          <span className="text-[#F6E5C6]/70">
-            {locale === "ar" ? "زوار فريدون:" : "Unique Visitors:"}
-          </span>
-          <span className="text-[#FFB703] font-bold">{stats.uniqueVisitors}</span>
-        </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        {[
+          [stats.totalVisits, humanCount[0]],
+          [stats.uniqueVisitors, humanCount[1]],
+          [stats.returningVisitors, humanCount[2]],
+          [stats.visitorsToday, humanCount[3]],
+          [stats.botsFiltered, humanCount[4]],
+        ].map(([value, label]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <span className="text-[#F6E5C6]/70">{label}:</span>
+            <span className="text-[#FFB703] font-bold">{value}</span>
+          </div>
+        ))}
       </div>
+
+      {stats.geoTop.length > 0 && (
+        <div className="mt-4 pt-4 border-t border-[#F6E5C6]/20">
+          <p className="text-xs text-[#F6E5C6]/50 mb-2">{ar ? "الدول:" : "By country:"}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {stats.geoTop.map((g) => (
+              <span
+                key={g.country}
+                className="text-[11px] px-2 py-0.5 rounded-full bg-[#F6E5C6]/10 text-[#F6E5C6]/70"
+              >
+                {g.country} · {g.count}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {stats.recentVisitors.length > 0 && (
         <div className="mt-4 pt-4 border-t border-[#F6E5C6]/20">
           <p className="text-xs text-[#F6E5C6]/50 mb-2">
-            {locale === "ar" ? "آخر 5 زيارات:" : "Last 5 Visits:"}
+            {ar ? "آخر الزيارات:" : "Recent visits:"}
           </p>
-          <div className="space-y-1 max-h-32 overflow-y-auto">
-            {stats.recentVisitors.slice(0, 5).map((visitor) => (
-              <div key={visitor.id} className="text-xs text-[#F6E5C6]/60">
+          <div className="space-y-1.5">
+            {visible.map((visitor) => (
+              <div key={visitor.id} className="text-xs text-[#F6E5C6]/60 leading-relaxed">
                 <span className="font-mono">{visitor.ip_address}</span>
+                {visitor.country && <span> · {visitor.country}</span>}
+                {visitor.visit_count > 1 && <span> · ×{visitor.visit_count}</span>}
+                {visitor.is_bot && <span className="text-[#F6E5C6]/40"> (bot)</span>}
                 <span className="mx-1">•</span>
                 <span>
-                  {new Date(visitor.visited_at).toLocaleTimeString(
-                    locale === "ar" ? "ar-SA" : "en-US",
-                    { hour: "2-digit", minute: "2-digit" }
+                  {new Date(visitor.visited_at).toLocaleString(
+                    ar ? "ar-SA" : "en-US",
+                    { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
                   )}
                 </span>
               </div>
             ))}
           </div>
+          <button
+            onClick={() => setShowAll((v) => !v)}
+            className="mt-2 text-[11px] text-[#FFB703]/80 hover:text-[#FFB703]"
+          >
+            {showAll ? (ar ? "عرض أقل" : "Show less") : ar ? "عرض الكل" : "Show all"}
+          </button>
         </div>
       )}
     </div>

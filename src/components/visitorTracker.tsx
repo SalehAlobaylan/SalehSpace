@@ -4,11 +4,15 @@ import { useEffect } from "react";
 
 export default function VisitorTracker() {
   useEffect(() => {
-    // Track visitor on mount
     const trackVisitor = async () => {
       try {
         await fetch("/api/visitors", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            path: window.location.pathname,
+            referrer: document.referrer || null,
+          }),
         });
       } catch (error) {
         console.error("Failed to track visitor:", error);

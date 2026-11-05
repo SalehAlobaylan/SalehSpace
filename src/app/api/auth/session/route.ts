@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+
+import { getAdminSession, clearSession } from "@/lib/adminSession";
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const session = cookieStore.get("auth_session");
-    const authSecret = process.env.AUTH_SECRET || "default-secret-change-me";
-
-    const authenticated = session?.value === authSecret;
-
-    return NextResponse.json({ authenticated });
+    return NextResponse.json({ authenticated: await getAdminSession() });
   } catch (error) {
     console.error("Session check error:", error);
     return NextResponse.json({ authenticated: false });
@@ -18,9 +13,7 @@ export async function GET() {
 
 export async function DELETE() {
   try {
-    const cookieStore = await cookies();
-    cookieStore.delete("auth_session");
-
+    await clearSession();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Logout error:", error);
