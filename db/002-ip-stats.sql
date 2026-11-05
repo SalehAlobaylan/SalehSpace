@@ -1,8 +1,28 @@
--- Migration 002: IP status + statistics hardening
--- Run against Neon/Postgres when DATABASE_URL is configured.
--- Idempotent: safe to re-run.
+-- Migration 002: telemetry baseline — create/upgrade the stats tables.
+-- Idempotent: safe to re-run, and safe on databases already bootstrapped from schema.sql.
+-- NOTE: expects to run BEFORE 003-privacy.sql (raw IPs still in place at this stage).
 
--- visitors: evolve existing table to inet + telemetry columns
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- Fresh database without the tables → create the legacy (raw-IP) baseline.
+-- Existing databases → statement is a no-op, columns are backfilled below.
+CREATE TABLE IF NOT EXISTS visitors (
+  id BIGSERIAL PRIMARY KEY,
+  ip_address INET NOT NULL UNIQUE,
+  user_agent TEXT,
+  country TEXT,
+  region TEXT,
+  city TEXT,
+  device TEXT,
+  os TEXT,
+  is_bot BOOLEAN NOT NULL DEFAULT FALSE,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  visit_count INTEGER NOT NULL DEFAULT 1
+);
+
+-- Old TEXT ip → INET (legacy databases)
 DO $$ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -22,13 +42,9 @@ ALTER TABLE visitors
   ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS visit_count INTEGER NOT NULL DEFAULT 1;
 
--- Backfill: existing rows get first_seen_at = visited_at, last_seen_at = visited_at
-UPDATE visitors SET first_seen_at = visited_at WHERE first_seen_at IS NULL;
-UPDATE visitors SET last_seen_at = visited_at WHERE last_seen_at IS NULL;
 UPDATE visitors SET first_seen_at = COALESCE(first_seen_at, visited_at, NOW()) WHERE first_seen_at IS NULL;
 UPDATE visitors SET last_seen_at = COALESCE(last_seen_at, visited_at, NOW()) WHERE last_seen_at IS NULL;
 
--- visit_events: one row per tracked page view (history + bot filtering)
 CREATE TABLE IF NOT EXISTS visit_events (
   id BIGSERIAL PRIMARY KEY,
   ip_address INET NOT NULL,
@@ -55,10 +71,25 @@ CREATE TABLE IF NOT EXISTS login_audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_visitors_last_seen_at ON visitors (last_seen_at DESC);
 CREATE INDEX IF NOT EXISTS idx_visitors_first_seen_at ON visitors (first_seen_at DESC);
-CREATE INDEX IF NOT EXISTS idx_visit_events_ip_created ON visit_events (ip_address, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_visit_events_created_at ON visit_events (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_login_audit_ip_created ON login_audit_log (ip_address, created_at DESC);
-DROP INDEX IF EXISTS idx_visitors_visited_at;
 
--- Retention: drop events older than 90 days (run on a schedule, or leave to manual cleanup)
--- DELETE FROM visit_events WHERE created_at < NOW() - INTERVAL '90 days';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'visit_events' AND column_name = 'ip_address'
+  ) THEN
+    CREATE INDEX IF NOT EXISTS idx_visit_events_ip_created ON visit_events (ip_address, created_at DESC);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_visit_events_created_at ON visit_events (created_at DESC);
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'login_audit_log' AND column_name = 'ip_address'
+  ) THEN
+    CREATE INDEX IF NOT EXISTS idx_login_audit_ip_created ON login_audit_log (ip_address, created_at DESC);
+  END IF;
+END $$;

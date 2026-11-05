@@ -86,14 +86,3 @@ export function parseDevice(userAgent: string | null | undefined): DeviceInfo {
   else if (/linux/.test(ua)) os = "Linux";
   return { device, os, isBot };
 }
-
-export function maskIp(ip: string | null | undefined): string {
-  if (!ip) return "unknown";
-  if (isIP(ip) === 4) {
-    return `${ip.split(".").slice(0, 3).join(".")}.***`;
-  }
-  if (isIP(ip) === 6) {
-    return `${ip.split(":").slice(0, 4).join(":")}::***`;
-  }
-  return ip;
-}

@@ -1,6 +1,7 @@
 import { LocaleProvider } from "@/lib/localeContext";
 import { AuthProvider } from "@/lib/authContext";
 import { Locale as LocaleType, isValidLocale } from "@/lib/i18n";
+import VisitorTracker from "@/components/visitorTracker";
 
 export default async function LocaleLayout({
     children,
@@ -22,6 +23,7 @@ export default async function LocaleLayout({
                     className={`min-h-screen ${isRTL ? "font-arabic" : ""}`}
                 >
                     {children}
+                    <VisitorTracker />
                 </div>
             </AuthProvider>
         </LocaleProvider>

@@ -1,7 +1,6 @@
 import HomeClient from "@/components/homeClient";
 import GithubCard from "@/components/githubCard/githubCard";
 import AuthButton from "@/components/admin/authButton";
-import VisitorTracker from "@/components/visitorTracker";
 import VisitorStats from "@/components/admin/visitorStats";
 import { promises as fs } from "fs";
 import path from "path";
@@ -23,7 +22,6 @@ export default async function Home({
         posts={posts}
       />
       <AuthButton />
-      <VisitorTracker />
       <VisitorStats locale={Locale} />
     </>
   );

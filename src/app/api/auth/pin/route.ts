@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
 import { getClientIp } from "@/lib/clientIp";
+import { hashIp } from "@/lib/ipHash";
 import { issueSession } from "@/lib/adminSession";
 import { getDbOrNull } from "@/lib/db";
 
@@ -10,38 +11,43 @@ const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
 // In-memory fallback when DB is not configured. DB is the source of truth when available.
 const attemptStore = new Map<string, { count: number; lockedUntil?: number }>();
 
-async function getAttempts(ip: string): Promise<{ count: number; lockedUntil: number | null }> {
+async function getAttempts(ipHash: string | null, memKey: string): Promise<{ count: number; lockedUntil: number | null }> {
   const db = getDbOrNull();
   if (!db) {
-    const mem = attemptStore.get(ip);
+    const mem = attemptStore.get(memKey);
+    return { count: mem?.count ?? 0, lockedUntil: mem?.lockedUntil ?? null };
+  }
+  // No salt in production → fail closed to memory-only; never store raw IPs.
+  if (!ipHash) {
+    const mem = attemptStore.get(memKey);
     return { count: mem?.count ?? 0, lockedUntil: mem?.lockedUntil ?? null };
   }
   try {
     const [row] = await db<{ attempts: number; locked_until: Date | null }[]>`
-      SELECT attempts, locked_until FROM login_attempts WHERE ip_address = ${ip}::inet
+      SELECT attempts, locked_until FROM login_attempts WHERE ip_hash = ${ipHash}
     `;
     return { count: row?.attempts ?? 0, lockedUntil: row?.locked_until ? new Date(row.locked_until).getTime() : null };
   } catch {
-    const mem = attemptStore.get(ip);
+    const mem = attemptStore.get(memKey);
     return { count: mem?.count ?? 0, lockedUntil: mem?.lockedUntil ?? null };
   }
 }
 
-async function recordFailure(ip: string): Promise<void> {
+async function recordFailure(ipHash: string | null, memKey: string): Promise<void> {
   const db = getDbOrNull();
   const now = new Date();
-  if (!db) {
-    const current = attemptStore.get(ip) || { count: 0 };
+  if (!db || !ipHash) {
+    const current = attemptStore.get(memKey) || { count: 0 };
     current.count += 1;
     if (current.count >= MAX_ATTEMPTS) current.lockedUntil = Date.now() + LOCKOUT_DURATION;
-    attemptStore.set(ip, current);
+    attemptStore.set(memKey, current);
     return;
   }
   try {
     await db`
-      INSERT INTO login_attempts (ip_address, attempts, locked_until, last_attempt_at)
-      VALUES (${ip}::inet, 1, NULL, ${now})
-      ON CONFLICT (ip_address) DO UPDATE SET
+      INSERT INTO login_attempts (ip_hash, attempts, locked_until, last_attempt_at)
+      VALUES (${ipHash}, 1, NULL, ${now})
+      ON CONFLICT (ip_hash) DO UPDATE SET
         attempts = login_attempts.attempts + 1,
         locked_until = CASE
           WHEN login_attempts.attempts + 1 >= ${MAX_ATTEMPTS}
@@ -54,24 +60,24 @@ async function recordFailure(ip: string): Promise<void> {
   }
 }
 
-async function clearAttempts(ip: string): Promise<void> {
-  attemptStore.delete(ip);
+async function clearAttempts(ipHash: string | null, memKey: string): Promise<void> {
+  attemptStore.delete(memKey);
   const db = getDbOrNull();
   if (!db) return;
   try {
-    await db`DELETE FROM login_attempts WHERE ip_address = ${ip}::inet`;
+    if (ipHash) await db`DELETE FROM login_attempts WHERE ip_hash = ${ipHash}`;
   } catch {
     // best effort
   }
 }
 
-async function logAttempt(ip: string, success: boolean, userAgent: string | null): Promise<void> {
+async function logAttempt(ipHash: string | null, success: boolean, userAgent: string | null): Promise<void> {
   const db = getDbOrNull();
   if (!db) return;
   try {
     await db`
-      INSERT INTO login_audit_log (ip_address, success, user_agent)
-      VALUES (${ip}::inet, ${success}, ${userAgent})
+      INSERT INTO login_audit_log (ip_hash, success, user_agent)
+      VALUES (${ipHash}, ${success}, ${userAgent})
     `;
   } catch (error) {
     console.error("Failed to write login audit log:", error);
@@ -88,10 +94,12 @@ function constantTimeEquals(a: string, b: string): boolean {
 export async function POST(request: Request) {
   try {
     const { pin } = await request.json();
-    const ip = getClientIp(request.headers) || "unknown";
+    const ip = getClientIp(request.headers);
+    const ipHash = hashIp(ip);
+    const memKey = ipHash ?? ip ?? "unknown";
     const userAgent = request.headers.get("user-agent") || null;
 
-    const attempts = await getAttempts(ip);
+    const attempts = await getAttempts(ipHash, memKey);
     if (attempts.lockedUntil && Date.now() < attempts.lockedUntil) {
       return NextResponse.json(
         { success: false, error: "Too many attempts. Please try again later." },
@@ -109,16 +117,16 @@ export async function POST(request: Request) {
     }
 
     if (typeof pin !== "string" || !constantTimeEquals(pin, adminPin)) {
-      await recordFailure(ip);
-      await logAttempt(ip, false, userAgent);
+      await recordFailure(ipHash, memKey);
+      if (ipHash) await logAttempt(ipHash, false, userAgent);
       return NextResponse.json(
         { success: false, error: "Incorrect PIN" },
         { status: 401 }
       );
     }
 
-    await clearAttempts(ip);
-    await logAttempt(ip, true, userAgent);
+    await clearAttempts(ipHash, memKey);
+    if (ipHash) await logAttempt(ipHash, true, userAgent);
     await issueSession();
 
     return NextResponse.json({ success: true });
