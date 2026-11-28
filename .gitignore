@@ -68,3 +68,6 @@ next-env.d.ts
 /.next/
 /out/
 next-env.d.ts
+
+# local dev generated commit story images (prod uses Cloudflare R2)
+/public/generated/stories/

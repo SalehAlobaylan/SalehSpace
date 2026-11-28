@@ -53,6 +53,32 @@ export const ar: Translation = {
     viewWorkedWith: "عرض المزيد ↓",
   },
 
+  // Commit Stories
+  commitStories: {
+    eyebrow: "يوميات البناء",
+    title: "قصاصات",
+    subtitle: "كل خطوة جديدة أبنيها تتحول هنا إلى قصاصة مرئية — تتجمع مع بعض في لوحة واحدة تكبر مع الوقت.",
+    timelapse: "التطور الزمني",
+    expandHero: "تكبير",
+    milestones: "محطة",
+    keyframe: "إطار رئيسي",
+    deltaFrame: "تحديث تراكمي",
+    recentDrawings: "أحدث القصاصات",
+    totalCount: "قصاصة",
+    heroLandmarkLabel: "أُضيف إلى اللوحة",
+    viewCommit: "عرض على جيت هب",
+    emptyTitle: "أول قصاصة جاهزة للظهور",
+    emptyBody: "بمجرد مزامنة أعمالي على جيت هب، ستظهر كل خطوة جديدة هنا كقصاصة مرئية ضمن لوحة واحدة.",
+    showTechStack: "التقنيات · الأساسية والتي عملت بها",
+    hideTechStack: "إخفاء التقنيات",
+    mode3d: "عالم 3D",
+    modeArt: "اللوحة الفنية",
+    universeView: "كل القصاصات",
+    resetCamera: "إعادة الكاميرا",
+    nodesCount: "مكوّنات",
+    viewDrawing: "الرسم التوضيحي",
+  },
+
   // Blogs
   blogs: {
     title: "أحدث الأفكار",

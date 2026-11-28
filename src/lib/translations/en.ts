@@ -41,6 +41,30 @@ export interface Translation {
     showLess: string;
     viewWorkedWith: string;
   };
+  commitStories: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    timelapse: string;
+    expandHero: string;
+    milestones: string;
+    keyframe: string;
+    deltaFrame: string;
+    recentDrawings: string;
+    totalCount: string;
+    heroLandmarkLabel: string;
+    viewCommit: string;
+    emptyTitle: string;
+    emptyBody: string;
+    showTechStack: string;
+    hideTechStack: string;
+    mode3d: string;
+    modeArt: string;
+    universeView: string;
+    resetCamera: string;
+    nodesCount: string;
+    viewDrawing: string;
+  };
   blogs: {
     title: string;
     subtitle: string;
@@ -264,6 +288,32 @@ export const en: Translation = {
     workedWith: "And worked with these",
     showLess: "Show Less ↑",
     viewWorkedWith: "View Worked With ↓",
+  },
+
+  // Commit Stories
+  commitStories: {
+    eyebrow: "Build Journal",
+    title: "Clippings",
+    subtitle: "Every new step I build turns into a visual clipping — coming together in one canvas that grows over time.",
+    timelapse: "Time-Lapse",
+    expandHero: "Expand",
+    milestones: "milestones",
+    keyframe: "Keyframe",
+    deltaFrame: "Evolution",
+    recentDrawings: "Recent Clippings",
+    totalCount: "clippings",
+    heroLandmarkLabel: "Added to Hero",
+    viewCommit: "View on GitHub",
+    emptyTitle: "First clipping is ready to appear",
+    emptyBody: "Once my work on GitHub syncs, each new step will appear here as a visual clipping on one shared canvas.",
+    showTechStack: "Tech Stack · Stacked in & Worked with",
+    hideTechStack: "Hide Tech Stack",
+    mode3d: "3D Universe",
+    modeArt: "Art Mural",
+    universeView: "All Clippings",
+    resetCamera: "Reset camera",
+    nodesCount: "modules",
+    viewDrawing: "AI Drawing",
   },
 
   // Blogs

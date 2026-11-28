@@ -55,6 +55,9 @@ body {
 ::-webkit-scrollbar-thumb { background: rgba(246, 229, 198, 0.2); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 183, 3, 0.5); }
 
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 /* Tab Transitions */
 .tab-content {
     display: none;

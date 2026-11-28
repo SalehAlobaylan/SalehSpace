@@ -10,7 +10,12 @@
     "get:post": "node scripts/getPostContent.js",
     "sync:posts": "node scripts/getPostContent.js --update-existing --force",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:migrate:status": "node scripts/migrate.mjs --status"
+    "db:migrate:status": "node scripts/migrate.mjs --status",
+    "db:migrate:stories": "node scripts/migrateStories.mjs",
+    "sync:stories": "node scripts/syncCommitStories.mjs",
+    "sync:stories:dry": "node scripts/syncCommitStories.mjs --dry-run --since-days 14",
+    "sync:images": "node scripts/syncCommitStories.mjs --backfill-images",
+    "sync:images:regen": "node scripts/syncCommitStories.mjs --regenerate-images"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.3",

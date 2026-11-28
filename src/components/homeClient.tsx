@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, X } from "lucide-react";
 import TechStack from "@/components/techStack";
+import CommitStoryShowcase from "@/components/commitStoryShowcase";
 import Socials from "@/components/socials";
 import LanguageSwitcher from "@/components/languageSwitcher";
 import ProductsShowcase from "@/components/productsShowcase";
@@ -9,204 +11,218 @@ import StarField from "@/components/starField";
 
 import { useLocale } from "@/lib/localeContext";
 import type { Post } from "@/components/postsCarousel";
+import type { StoriesPayload } from "@/lib/commitStoryTypes";
 
 type TabId = "overview" | "products" | "github";
 
-const TRANSITION_MS = 900;
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-
-export default function HomeClient({ githubSection, posts: _posts }: { githubSection: React.ReactNode; posts: Post[] }) {
+export default function HomeClient({
+  githubSection,
+  posts: _posts,
+  storiesData,
+}: {
+  githubSection: React.ReactNode;
+  posts: Post[];
+  storiesData: StoriesPayload;
+}) {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
-  // Mount the heavy showcase only after the chrome animation completes.
-  // Keep it mounted briefly after leaving products so the exit animation can play.
+  const [showTechStackModal, setShowTechStackModal] = useState(false);
   const [showcaseMounted, setShowcaseMounted] = useState(false);
-  const [animating, setAnimating] = useState(false);
 
-  const animTimer = useRef<number | null>(null);
   const mountTimer = useRef<number | null>(null);
-
-
-  const { t, isRTL } = useLocale();
-  const isProducts = activeTab === "products";
+  const { t, locale, isRTL } = useLocale();
 
   function changeTab(next: TabId) {
     if (next === activeTab) return;
-    setAnimating(true);
-    if (animTimer.current) clearTimeout(animTimer.current);
     if (mountTimer.current) clearTimeout(mountTimer.current);
 
     if (next === "products") {
-      // Delay heavy showcase mount until chrome animation is mostly done.
       setActiveTab(next);
-      mountTimer.current = window.setTimeout(() => setShowcaseMounted(true), TRANSITION_MS - 50);
+      mountTimer.current = window.setTimeout(() => setShowcaseMounted(true), 80);
     } else if (activeTab === "products") {
-      // Leave products: unmount showcase first, then change tab → chrome animates without
-      // the heavy canvas thrashing the main thread.
       setShowcaseMounted(false);
-      // Give one frame for unmount cleanup.
       requestAnimationFrame(() => setActiveTab(next));
     } else {
       setActiveTab(next);
     }
-    animTimer.current = window.setTimeout(() => setAnimating(false), TRANSITION_MS + 60);
   }
 
   useEffect(() => {
     return () => {
-      if (animTimer.current) clearTimeout(animTimer.current);
       if (mountTimer.current) clearTimeout(mountTimer.current);
-
     };
   }, []);
 
-  const transition = `all ${TRANSITION_MS}ms ${EASE}`;
-  const transitionPaddingBg = `padding ${TRANSITION_MS}ms ${EASE}, background-color ${TRANSITION_MS}ms ${EASE}`;
-  const transitionPadding = `padding ${TRANSITION_MS}ms ${EASE}`;
+  useEffect(() => {
+    if (!showTechStackModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowTechStackModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showTechStackModal]);
 
   return (
-    <div className="h-screen w-full flex items-center justify-center relative selection:bg-[#FFB703] selection:text-[#013837] overflow-hidden">
-
+    <main className="relative w-full h-dvh flex flex-col overflow-hidden bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
+      {/* Joyful Sunlit Honey & Turquoise Ambient Glow */}
       <div
-        className={`blob bg-[#FFB703] w-96 h-96 top-0 left-0 -translate-x-1/2 -translate-y-1/2 ${
-          isProducts ? "opacity-0" : "opacity-40"
-        }`}
-        style={{ transition: `opacity 1100ms ${EASE}` }}
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-[#FFB703]/22 blur-[120px]"
       />
       <div
-        className={`blob bg-[#013837] w-[500px] h-[500px] bottom-0 right-0 translate-x-1/3 translate-y-1/3 ${
-          isProducts ? "opacity-0" : "opacity-40"
-        }`}
-        style={{ transition: `opacity 1100ms ${EASE}` }}
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-40 -right-24 w-[520px] h-[520px] rounded-full bg-[#40E0D0]/20 blur-[130px]"
       />
 
-      {/* Main Container */}
-      <main
-        className={`flex flex-col relative overflow-hidden ${
-          isProducts
-            ? "w-full h-screen md:rounded-none md:border-0 md:shadow-none bg-[#045C5A] md:bg-[#045C5A]"
-            : "w-full max-w-5xl h-dvh md:h-[80vh] md:bg-[#066D6A]/80 md:backdrop-blur-xl md:border md:border-[#F6E5C6]/10 md:rounded-2xl md:shadow-2xl"
+      {/* SINGLE CLEAN TOP BAR — Instant Access to Identity, Labeled Socials, Nav & Language */}
+      <header
+        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/75 backdrop-blur-md px-5 md:px-10 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          isRTL ? "flex-row-reverse" : ""
         }`}
-        style={{
-          transition,
-          willChange: "max-width, height, border-radius, background-color",
-          contain: "layout paint",
-          transform: "translateZ(0)",
-        }}
       >
-        {/* Header */}
-        <header
-          className={`flex-none border-b border-[#F6E5C6]/10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6 z-20 ${
-            isProducts
-              ? "p-4 md:p-6 bg-[#066D6A]/70 backdrop-blur-xl"
-              : "p-4 md:p-8 bg-transparent md:bg-[#066D6A]/50"
-          }`}
-          style={{ transition: transitionPaddingBg, willChange: "padding, background-color" }}
+        {/* Identity */}
+        <button
+          type="button"
+          onClick={() => changeTab("overview")}
+          className={`cursor-pointer ${isRTL ? "text-right" : "text-left"}`}
         >
-          <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
-            <div className={isRTL ? "text-right" : ""}>
-              <h1 className={`text-xl md:text-2xl font-bold tracking-tight ${isRTL ? "font-arabic" : "serif"}`}>
-                {t.name}
-              </h1>
-              <p className={`text-[10px] md:text-xs uppercase tracking-[0.2em] opacity-60 font-medium ${isRTL ? "font-arabic" : ""}`}>
-                {t.role}
-              </p>
-            </div>
-            <div className="md:hidden">
-              <LanguageSwitcher />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <nav className={`relative flex flex-wrap bg-[#013837]/30 rounded-lg p-1 gap-1 flex-1 md:flex-none ${isRTL ? "flex-row-reverse" : ""}`}>
-              {[
-                { id: "overview" as const, label: t.nav.overview },
-                { id: "products" as const, label: t.nav.products },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => changeTab(tab.id)}
-                  disabled={animating}
-                  className={`relative z-10 px-3 md:px-6 py-2 text-xs md:text-sm font-medium transition-colors rounded-md flex-1 md:flex-none ${
-                    activeTab === tab.id
-                      ? "text-[#013837] bg-[#FFB703] shadow-sm cursor-default"
-                      : "text-[#F6E5C6] hover:text-white cursor-pointer"
-                  } ${animating && activeTab !== tab.id ? "pointer-events-none opacity-70" : ""}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-            <div className="hidden md:block">
-              <LanguageSwitcher />
-            </div>
-          </div>
-        </header>
-
-        {/* Content Area */}
-        <div
-          id="main-scroll"
-          className={`flex-1 overflow-y-auto overflow-x-hidden relative ${
-            isProducts ? "p-0" : "p-4 md:p-12"
-          }`}
-          style={{ transition: transitionPadding, willChange: "padding" }}
-        >
-          {/* TAB: OVERVIEW */}
-          <section
-            className={`tab-content flex flex-col justify-center ${
-              activeTab === "overview" ? "active" : ""
+          <h1
+            className={`text-lg md:text-xl font-bold tracking-tight leading-tight text-[#F6E5C6] ${
+              isRTL ? "font-arabic" : "serif"
             }`}
           >
-            {activeTab === "overview" && (
-              <StarField
-                count={80}
-                opacity={0.55}
-                size={0.055}
-                driftSpeed={0.00035}
-              />
-            )}
-            <div className="relative z-10 w-full">
-              <div className="w-full mb-4 relative hidden md:block">
-                {/* <PostsCarousel posts={posts} /> */}
-              </div>
-              <Socials onGithubClick={() => changeTab("github")} />
-              <TechStack />
-            </div>
-          </section>
-
-          {/* TAB: PRODUCTS — heavy mount gated on showcaseMounted */}
-          <section
-            className={`tab-content ${activeTab === "products" ? "active" : ""}`}
-          >
-            {showcaseMounted ? (
-              <ProductsShowcase scrollContainerId="main-scroll" />
-            ) : (
-              <div className="h-full w-full" />
-            )}
-          </section>
-
-          {/* TAB: GITHUB */}
-          <section
-            className={`tab-content max-w-3xl mx-auto py-2 ${
-              activeTab === "github" ? "active" : ""
+            {t.name}
+          </h1>
+          <p
+            className={`text-[10px] uppercase tracking-[0.2em] text-[#F6E5C6]/65 font-medium ${
+              isRTL ? "font-arabic" : ""
             }`}
           >
-            {githubSection}
-          </section>
+            {t.role}
+          </p>
+        </button>
+
+        {/* Clearly Labeled Socials — Always Immediately Accessible */}
+        <div className="hidden md:flex items-center [&_>div]:!py-0">
+          <Socials onGithubClick={() => changeTab("github")} />
         </div>
 
-        {/* Footer */}
-        <footer
-          className={`flex-none text-center border-t border-[#F6E5C6]/5 text-[10px] uppercase tracking-widest overflow-hidden ${
-            isRTL ? "font-arabic" : "font-mono"
-          } ${isProducts ? "h-0 p-0 opacity-0 border-t-0" : "h-auto p-4 opacity-30"}`}
-          style={{ transition }}
-          aria-hidden={isProducts}
+        {/* Navigation + Language */}
+        <div
+          className={`flex items-center gap-2.5 ${
+            isRTL ? "flex-row-reverse" : ""
+          }`}
         >
-          {t.footer}
-        </footer>
-      </main>
+          <nav
+            className={`flex items-center bg-[#0E8B85]/65 border border-[#40E0D0]/25 rounded-lg p-0.5 gap-0.5 ${
+              isRTL ? "flex-row-reverse" : ""
+            }`}
+          >
+            {[
+              { id: "overview" as const, label: t.nav.overview },
+              { id: "products" as const, label: t.nav.products },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => changeTab(tab.id)}
+                className={`px-3.5 py-1.5 text-xs font-medium transition-colors rounded-md ${
+                  activeTab === tab.id
+                    ? "text-[#054A47] bg-[#40E0D0] font-semibold cursor-default"
+                    : "text-[#FDF4E3]/90 hover:text-white cursor-pointer"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
-    </div>
+          <LanguageSwitcher />
+        </div>
+
+        {/* Mobile Labeled Socials Row */}
+        <div className="w-full md:hidden border-t border-[#F6E5C6]/10 pt-2 [&_>div]:!py-0">
+          <Socials onGithubClick={() => changeTab("github")} />
+        </div>
+      </header>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex-1 min-h-0 relative">
+        {/* TAB 1: OVERVIEW — Directed 3D Editorial Stage */}
+        <section
+          className={`absolute inset-0 transition-opacity duration-400 ${
+            activeTab === "overview"
+              ? "opacity-100 pointer-events-auto z-10"
+              : "opacity-0 pointer-events-none z-0"
+          }`}
+        >
+          <CommitStoryShowcase
+            data={storiesData}
+            isActive={activeTab === "overview"}
+            onOpenTechStack={() => setShowTechStackModal(true)}
+          />
+        </section>
+
+        {/* TAB 2: PRODUCTS */}
+        <section
+          id="main-scroll"
+          className={`absolute inset-0 overflow-y-auto overflow-x-hidden bg-[#045C5A] transition-opacity duration-400 ${
+            activeTab === "products"
+              ? "opacity-100 pointer-events-auto z-10"
+              : "opacity-0 pointer-events-none z-0"
+          }`}
+        >
+          {showcaseMounted ? (
+            <ProductsShowcase scrollContainerId="main-scroll" />
+          ) : (
+            <div className="h-full w-full" />
+          )}
+        </section>
+
+        {/* TAB 3: GITHUB */}
+        {activeTab === "github" && (
+          <section className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-[#045C5A]/95 backdrop-blur-sm">
+            <StarField count={60} opacity={0.4} size={0.05} driftSpeed={0.0003} />
+            <div className="relative z-10 w-full max-w-3xl max-h-full overflow-y-auto rounded-2xl border border-[#F6E5C6]/20 bg-[#066D6A]/85 p-4 md:p-6">
+              <div className="mb-3">
+                <button
+                  type="button"
+                  onClick={() => changeTab("overview")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-[#045C5A] text-[#F6E5C6] border border-[#F6E5C6]/20 hover:border-[#FFB703] hover:text-[#FFB703] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className={`w-3.5 h-3.5 ${isRTL ? "rotate-180" : ""}`} />
+                  <span>{locale === "ar" ? "العودة للنظرة العامة" : "Back to Overview"}</span>
+                </button>
+              </div>
+              {githubSection}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* PRESERVED TECH STACK DRAWER (Clean Light Teal, Zero Heavy Shadows) */}
+      {showTechStackModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#045C5A]/80 backdrop-blur-md flex items-end md:items-center justify-center p-3 md:p-6 animate-in fade-in duration-200"
+          onClick={() => setShowTechStackModal(false)}
+        >
+          <div
+            className="relative w-full max-w-3xl max-h-[82dvh] overflow-y-auto rounded-2xl border border-[#F6E5C6]/20 bg-[#066D6A] p-5 md:p-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowTechStackModal(false)}
+              aria-label="Close tech stack"
+              className={`absolute top-4 ${
+                isRTL ? "left-4" : "right-4"
+              } p-2 rounded-lg bg-[#045C5A] text-[#F6E5C6] border border-[#F6E5C6]/20 hover:border-[#FFB703] hover:text-[#FFB703] transition-colors cursor-pointer`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <TechStack />
+          </div>
+        </div>
+      )}
+    </main>
   );
 }
