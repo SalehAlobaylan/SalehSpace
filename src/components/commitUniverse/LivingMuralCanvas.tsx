@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import type { CommitStory } from "@/lib/commitStoryTypes";
+import type { BeaconMap, CommitStory } from "@/lib/commitStoryTypes";
+import { trackClick } from "@/lib/trackClick";
 
 interface LivingMuralCanvasProps {
   muralUrl: string;
   stories: CommitStory[];
+  beacons?: BeaconMap;
   focusedStoryId: string | null;
   hoveredRepo?: string | null;
   onSelectStory: (storyId: string | null) => void;
@@ -22,43 +24,35 @@ interface MuralRegion {
 }
 
 /**
- * Maps each commit story semantically to its corresponding region
- * in the panoramic *ligne claire* world mural.
+ * Fallback heuristic used ONLY when a Volume has not yet persisted DB beacons.
+ * Once beacons are saved via Vision Auto-Locator or /admin/clippings, DB beacons take priority.
  */
-function inferMuralRegion(story: CommitStory, index: number, total: number): MuralRegion {
+function inferFallbackMuralRegion(story: CommitStory, index: number, total: number): MuralRegion {
   const titleRepo = `${story.repo_name} ${story.title}`.toLowerCase();
   const hay = `${titleRepo} ${story.explanation}`.toLowerCase();
 
-  // Left: Arabian desert dunes, Najdi watchtower, oases & ornate brass compass
   if (/dawha|tribal|historical/.test(titleRepo) || /tribal/.test(hay)) {
     return { x: -0.32, y: -0.02, zoom: 1.92 };
   }
-  // Center-left: Golden-arched transit concourse & converging turquoise tracks/bridge
   if (/gateway|unify|compute|sse|stream|python|go\b/.test(titleRepo)) {
     return { x: -0.15, y: -0.1, zoom: 1.98 };
   }
-  // Top-center sky: Airplanes gliding along dotted golden flight routes
   if (/opensky|flight|aircraft|tracking/.test(hay)) {
     return { x: 0.04, y: 0.24, zoom: 2.05 };
   }
-  // Upper right-center hill: Sunlit observatory radar domes sweeping turquoise beams + golden arcs
   if (/sensor|salvo|benchmark/.test(hay)) {
     return { x: 0.2, y: 0.16, zoom: 2.05 };
   }
-  // Center-right bay & coastal horizon: 3D Defense Simulation Engine & Map Workbench
   if (/defense|shrapnel|radar|simulation/.test(hay)) {
     return { x: 0.12, y: 0.02, zoom: 1.88 };
   }
-  // Right studio terrace: Sunlit feed studio, story cards & golden wave console
   if (/feed|diagnostic|studio|ranking/.test(hay)) {
     return { x: 0.36, y: -0.04, zoom: 2.0 };
   }
-  // Lower right atelier: Cartography drafting tables & layered maps
   if (/map panels|coverage inventory|panels/.test(hay)) {
     return { x: 0.33, y: -0.22, zoom: 2.1 };
   }
 
-  // Graceful fallback spread across the mural
   const u = total <= 1 ? 0.5 : index / (total - 1);
   return {
     x: (u - 0.5) * 0.62,
@@ -91,6 +85,7 @@ function makeGlowTexture(hex: number): THREE.CanvasTexture {
 export default function LivingMuralCanvas({
   muralUrl,
   stories,
+  beacons,
   focusedStoryId,
   hoveredRepo = null,
   onSelectStory,
@@ -105,13 +100,30 @@ export default function LivingMuralCanvas({
   } | null>(null);
   const [loaded, setLoaded] = useState(false);
 
+  const hasPersistedBeacons = useMemo(
+    () => Boolean(beacons && Object.keys(beacons).length > 0),
+    [beacons]
+  );
+
+  // Resolve final plane coordinates: persisted DB beacons ([0..1] UV) take strict priority
   const storyRegions = useMemo(() => {
     const map = new Map<string, MuralRegion>();
     stories.forEach((s, idx) => {
-      map.set(s.id, inferMuralRegion(s, idx, stories.length));
+      const saved = beacons?.[s.id];
+      if (saved) {
+        map.set(s.id, {
+          x: saved.x - 0.5,
+          y: 0.5 - saved.y,
+          zoom: saved.zoom,
+        });
+      } else if (!hasPersistedBeacons) {
+        map.set(s.id, inferFallbackMuralRegion(s, idx, stories.length));
+      }
+      // If DB beacons exist for this Volume but this brand-new story isn't placed yet,
+      // omit its beacon cleanly rather than placing a misplaced dot on the artwork.
     });
     return map;
-  }, [stories]);
+  }, [stories, beacons, hasPersistedBeacons]);
 
   const focusedIdRef = useRef(focusedStoryId);
   focusedIdRef.current = focusedStoryId;
@@ -131,10 +143,13 @@ export default function LivingMuralCanvas({
   const storiesRef = useRef(stories);
   storiesRef.current = stories;
 
+  const beaconsKey = useMemo(() => JSON.stringify(beacons || {}), [beacons]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
+    setLoaded(false);
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
@@ -157,7 +172,6 @@ export default function LivingMuralCanvas({
     const muralGroup = new THREE.Group();
     scene.add(muralGroup);
 
-    // Load panoramic illustration texture cleanly
     const loader = new THREE.TextureLoader();
     let disposed = false;
     let muralTexture: THREE.Texture | null = null;
@@ -186,7 +200,6 @@ export default function LivingMuralCanvas({
       setLoaded(true);
     });
 
-    // Subtle sunlit location beacons for Overview picking (invisible in Focus mode)
     const beaconTex = makeGlowTexture(0xffb703);
     const turquoiseTex = makeGlowTexture(0x40e0d0);
     const beaconsGroup = new THREE.Group();
@@ -252,7 +265,6 @@ export default function LivingMuralCanvas({
       beaconEntries.push({ story, holder, halo, ring, hitTarget });
     });
 
-    // Subtle floating warm sunlit dust motes in front of the mural
     const dustCount = 34;
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
@@ -273,12 +285,10 @@ export default function LivingMuralCanvas({
     const dustPoints = new THREE.Points(dustGeo, dustMat);
     muralGroup.add(dustPoints);
 
-    // Compute exact fit distance so the 16:9 mural always fills the frame cleanly
     const getBaseDistance = () => {
       const fovRad = (camera.fov * Math.PI) / 180;
       const distH = (planeH * 0.5) / Math.tan(fovRad / 2);
       const distW = (planeW * 0.5) / (Math.tan(fovRad / 2) * camera.aspect);
-      // Cover-leaning fit so no empty gaps show when zooming, slight breath in Overview
       return Math.min(distH, distW) * 1.02;
     };
 
@@ -349,6 +359,10 @@ export default function LivingMuralCanvas({
 
     const handleClick = () => {
       if (!focusedIdRef.current && hoveredStoryId) {
+        const hitStory = storiesRef.current.find((s) => s.id === hoveredStoryId);
+        if (hitStory) {
+          trackClick("mural:beacon", hitStory.title, { repo: hitStory.repo_name });
+        }
         onSelectStoryRef.current(hoveredStoryId);
       }
     };
@@ -369,15 +383,14 @@ export default function LivingMuralCanvas({
     resizeObserver.observe(container);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       if (!isActiveRef.current || document.hidden) return;
 
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startTime) * 0.001;
 
-      // Smooth fade-in once texture is ready
       if (planeMat.map && planeMat.opacity < 1) {
         planeMat.opacity = Math.min(1, planeMat.opacity + 0.06);
       }
@@ -386,7 +399,6 @@ export default function LivingMuralCanvas({
       const fid = focusedIdRef.current;
       const focusedRegion = fid ? storyRegionsRef.current.get(fid) : null;
 
-      // Clamp target pan so the camera never exposes blank space outside the 16:9 mural
       const targetZoom = focusedRegion ? focusedRegion.zoom : 1.0;
       const targetZ = baseZ / targetZoom;
 
@@ -399,10 +411,13 @@ export default function LivingMuralCanvas({
       const rawX = focusedRegion ? focusedRegion.x * planeW : 0;
       const rawY = focusedRegion ? focusedRegion.y * planeH : 0;
 
-      const targetX = THREE.MathUtils.clamp(rawX, -maxPanX, maxPanX) + mouse.x * (focusedRegion ? 0.25 : 0.18);
-      const targetY = THREE.MathUtils.clamp(rawY, -maxPanY, maxPanY) + mouse.y * (focusedRegion ? 0.16 : 0.12);
+      const targetX =
+        THREE.MathUtils.clamp(rawX, -maxPanX, maxPanX) +
+        mouse.x * (focusedRegion ? 0.25 : 0.18);
+      const targetY =
+        THREE.MathUtils.clamp(rawY, -maxPanY, maxPanY) +
+        mouse.y * (focusedRegion ? 0.16 : 0.12);
 
-      // Silky damped glide between chapters
       camState.x += (targetX - camState.x) * 0.055;
       camState.y += (targetY - camState.y) * 0.055;
       camState.z += (targetZ - camState.z) * 0.055;
@@ -410,7 +425,6 @@ export default function LivingMuralCanvas({
       camera.position.set(camState.x, camState.y, camState.z);
       camera.lookAt(camState.x * 0.94, camState.y * 0.94, 0);
 
-      // Gentle subtle 2.5D tactile tilt
       const targetTiltY = mouse.x * 0.028;
       const targetTiltX = -mouse.y * 0.022;
       camState.tiltY += (targetTiltY - camState.tiltY) * 0.06;
@@ -418,7 +432,6 @@ export default function LivingMuralCanvas({
       muralGroup.rotation.y = camState.tiltY;
       muralGroup.rotation.x = camState.tiltX;
 
-      // Animate Overview beacons (quietly hidden in Focus Mode so the art shines uninterrupted)
       const showBeacons = !fid;
       beaconsGroup.visible = showBeacons;
       if (showBeacons) {
@@ -433,7 +446,6 @@ export default function LivingMuralCanvas({
         });
       }
 
-      // Gentle drift of sunlit dust motes
       dustPoints.position.x = Math.sin(t * 0.18) * 0.28;
       dustPoints.position.y = Math.cos(t * 0.15) * 0.18;
 
@@ -455,18 +467,16 @@ export default function LivingMuralCanvas({
       renderer.dispose();
       setHoverPill(null);
     };
-  }, [muralUrl]);
+  }, [muralUrl, beaconsKey]);
 
   return (
     <div className="relative w-full h-full flex items-center justify-center p-1 md:p-3 select-none">
-      {/* Editorial Gallery-Mounted Panoramic Print Frame */}
       <div className="relative w-full h-full max-h-[600px] rounded-2xl p-1.5 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-[0_24px_60px_rgba(4,54,51,0.28)] backdrop-blur-sm overflow-hidden">
         <div
           ref={containerRef}
           className="relative w-full h-full rounded-xl overflow-hidden bg-[#FDF8EE]/10"
         />
 
-        {/* Subtle warm spotlight vignette when zoomed into a specific chapter */}
         <div
           className={`pointer-events-none absolute inset-1.5 rounded-xl transition-opacity duration-700 ${
             focusedStoryId ? "opacity-100" : "opacity-0"
@@ -477,12 +487,10 @@ export default function LivingMuralCanvas({
           }}
         />
 
-        {/* Subtle loading shimmer while texture streams in */}
         {!loaded && (
           <div className="pointer-events-none absolute inset-1.5 rounded-xl bg-[#0E8B85]/40 animate-pulse" />
         )}
 
-        {/* Quiet hover-only glass title pill in Overview */}
         {hoverPill && !focusedStoryId && (
           <div
             className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[130%] px-3 py-1.5 rounded-lg bg-[#096E69]/92 backdrop-blur-md border border-[#FDF4E3]/35 shadow-sm max-w-[260px]"

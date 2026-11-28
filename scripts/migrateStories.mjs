@@ -18,6 +18,7 @@ if (existsSync(envPath) && typeof process.loadEnvFile === "function") {
 const MIGRATIONS = [
   "004-commit-stories.sql",
   "005-commit-3d-scenes.sql",
+  "006-clippings-volumes-beacons.sql",
 ];
 
 async function main() {

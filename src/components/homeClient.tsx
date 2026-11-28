@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
 import TechStack from "@/components/techStack";
 import CommitStoryShowcase from "@/components/commitStoryShowcase";
@@ -28,6 +29,7 @@ export default function HomeClient({
   const [showTechStackModal, setShowTechStackModal] = useState(false);
   const [showcaseMounted, setShowcaseMounted] = useState(false);
 
+  const router = useRouter();
   const mountTimer = useRef<number | null>(null);
   const { t, locale, isRTL } = useLocale();
 
@@ -53,13 +55,17 @@ export default function HomeClient({
   }, []);
 
   useEffect(() => {
-    if (!showTechStackModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowTechStackModal(false);
+      if (showTechStackModal && e.key === "Escape") {
+        setShowTechStackModal(false);
+      } else if (e.altKey && e.shiftKey && (e.key === "A" || e.key === "a")) {
+        e.preventDefault();
+        router.push("/admin/clippings");
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showTechStackModal]);
+  }, [showTechStackModal, router]);
 
   return (
     <main className="relative w-full h-dvh flex flex-col overflow-hidden bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
@@ -79,27 +85,38 @@ export default function HomeClient({
           isRTL ? "flex-row-reverse" : ""
         }`}
       >
-        {/* Identity */}
-        <button
-          type="button"
-          onClick={() => changeTab("overview")}
-          className={`cursor-pointer ${isRTL ? "text-right" : "text-left"}`}
+        {/* Stealth Admin Trigger (before name, non-clickable cursor, double-click only) + Identity */}
+        <div
+          className={`flex items-center gap-1.5 ${
+            isRTL ? "flex-row-reverse" : ""
+          }`}
         >
-          <h1
-            className={`text-lg md:text-xl font-bold tracking-tight leading-tight text-[#F6E5C6] ${
-              isRTL ? "font-arabic" : "serif"
-            }`}
+          <span
+            aria-hidden="true"
+            onDoubleClick={() => router.push("/admin/clippings")}
+            className="w-5 h-7 -ml-3 select-none cursor-default"
+          />
+          <button
+            type="button"
+            onClick={() => changeTab("overview")}
+            className={`cursor-pointer ${isRTL ? "text-right" : "text-left"}`}
           >
-            {t.name}
-          </h1>
-          <p
-            className={`text-[10px] uppercase tracking-[0.2em] text-[#F6E5C6]/65 font-medium ${
-              isRTL ? "font-arabic" : ""
-            }`}
-          >
-            {t.role}
-          </p>
-        </button>
+            <h1
+              className={`text-lg md:text-xl font-bold tracking-tight leading-tight text-[#F6E5C6] ${
+                isRTL ? "font-arabic" : "serif"
+              }`}
+            >
+              {t.name}
+            </h1>
+            <p
+              className={`text-[10px] uppercase tracking-[0.2em] text-[#F6E5C6]/65 font-medium ${
+                isRTL ? "font-arabic" : ""
+              }`}
+            >
+              {t.role}
+            </p>
+          </button>
+        </div>
 
         {/* Clearly Labeled Socials — Always Immediately Accessible */}
         <div className="hidden md:flex items-center [&_>div]:!py-0">

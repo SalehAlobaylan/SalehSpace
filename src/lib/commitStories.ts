@@ -3,10 +3,13 @@ import "server-only";
 import { DatabaseNotConfiguredError, getDbOrNull } from "./db";
 import { sanitizeSceneSpec, type CommitSceneSpec } from "./commitSceneTypes";
 import type {
+  BeaconMap,
   CommitStory,
   DiffStats,
   HeroSnapshot,
+  HeroStatus,
   IngestPayload,
+  MuralBeacon,
   StoriesPayload,
   StoryCategory,
   StoryRenderMode,
@@ -31,7 +34,12 @@ function normalizeCategory(raw: string): StoryCategory {
 
 function normalizeRenderMode(raw: string | null | undefined): StoryRenderMode {
   if (raw === "image" || raw === "hybrid" || raw === "3d") return raw;
-  return "3d";
+  return "image";
+}
+
+function normalizeHeroStatus(raw: string | null | undefined): HeroStatus {
+  if (raw === "draft" || raw === "archived" || raw === "published") return raw;
+  return "published";
 }
 
 function parseJsonField<T>(val: unknown, fallback: T): T {
@@ -44,6 +52,28 @@ function parseJsonField<T>(val: unknown, fallback: T): T {
     }
   }
   return fallback;
+}
+
+export function sanitizeBeaconMap(raw: unknown): BeaconMap {
+  const parsed = parseJsonField<Record<string, unknown>>(raw, {});
+  const out: BeaconMap = {};
+  for (const [id, entry] of Object.entries(parsed)) {
+    if (!entry || typeof entry !== "object") continue;
+    const obj = entry as Partial<MuralBeacon>;
+    const x = Number(obj.x);
+    const y = Number(obj.y);
+    const zoom = Number(obj.zoom);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    out[id] = {
+      x: Math.max(0.04, Math.min(0.96, Number(x.toFixed(4)))),
+      y: Math.max(0.04, Math.min(0.96, Number(y.toFixed(4)))),
+      zoom: Number.isFinite(zoom)
+        ? Math.max(1.3, Math.min(3.0, Number(zoom.toFixed(2))))
+        : 2.0,
+      source: obj.source === "manual" ? "manual" : "vision",
+    };
+  }
+  return out;
 }
 
 const EMPTY_PAYLOAD: StoriesPayload = {
@@ -60,6 +90,102 @@ function isMissingSchemaError(error: unknown): boolean {
   return code === "42P01" || code === "42703";
 }
 
+interface RawStoryRow {
+  id: string;
+  session_key: string;
+  repo_name: string;
+  is_private: boolean;
+  commit_shas: string[];
+  commit_url: string | null;
+  title: string;
+  explanation: string;
+  category: string;
+  significance: number;
+  diff_stats: unknown;
+  image_url: string | null;
+  scene_spec: unknown;
+  render_mode: string | null;
+  hero_landmark: string | null;
+  volume_id?: string | null;
+  committed_at: string;
+  created_at: string;
+}
+
+interface RawHeroRow {
+  id: string;
+  version: number;
+  frame_type: string;
+  image_url: string;
+  world_state_ledger: unknown;
+  beacons?: unknown;
+  volume_label?: string | null;
+  status?: string | null;
+  world_prompt?: string | null;
+  story_count: number;
+  latest_story_id: string | null;
+  created_at: string;
+}
+
+function mapStoryRow(row: RawStoryRow): CommitStory {
+  const category = normalizeCategory(row.category);
+  const parsedSpec = parseJsonField<CommitSceneSpec | null>(row.scene_spec, null);
+  return {
+    id: row.id,
+    session_key: row.session_key,
+    repo_name: row.repo_name,
+    is_private: row.is_private,
+    commit_shas: row.is_private ? [] : row.commit_shas || [],
+    commit_url: row.is_private ? null : row.commit_url,
+    title: row.title,
+    explanation: row.explanation,
+    category,
+    significance: row.significance,
+    diff_stats: parseJsonField<DiffStats>(row.diff_stats, {
+      files: 0,
+      additions: 0,
+      deletions: 0,
+    }),
+    image_url: row.image_url,
+    scene_spec: parsedSpec
+      ? sanitizeSceneSpec(parsedSpec, {
+          repoName: row.repo_name,
+          title: row.title,
+          category,
+        })
+      : null,
+    render_mode: normalizeRenderMode(row.render_mode),
+    hero_landmark: row.hero_landmark,
+    volume_id: row.volume_id ?? null,
+    committed_at: row.committed_at,
+    created_at: row.created_at,
+  };
+}
+
+function mapHeroRow(row: RawHeroRow): HeroSnapshot {
+  return {
+    id: row.id,
+    version: row.version,
+    frame_type: row.frame_type === "delta" ? "delta" : "keyframe",
+    image_url: row.image_url,
+    world_state_ledger: parseJsonField<WorldStateLedger>(
+      row.world_state_ledger,
+      {
+        theme: "SalehSpace Clippings",
+        zones: [],
+        landmarks: [],
+        summary: "",
+      }
+    ),
+    beacons: sanitizeBeaconMap(row.beacons),
+    volume_label: row.volume_label ?? null,
+    status: normalizeHeroStatus(row.status),
+    world_prompt: row.world_prompt ?? null,
+    story_count: row.story_count,
+    latest_story_id: row.latest_story_id,
+    created_at: row.created_at,
+  };
+}
+
 export async function getPublicStoriesPayload(
   storyLimit = 24,
   heroLimit = 12
@@ -69,27 +195,7 @@ export async function getPublicStoriesPayload(
 
   try {
     const [storyRows, heroRows, countRows] = await Promise.all([
-      db<
-        Array<{
-          id: string;
-          session_key: string;
-          repo_name: string;
-          is_private: boolean;
-          commit_shas: string[];
-          commit_url: string | null;
-          title: string;
-          explanation: string;
-          category: string;
-          significance: number;
-          diff_stats: unknown;
-          image_url: string | null;
-          scene_spec: unknown;
-          render_mode: string | null;
-          hero_landmark: string | null;
-          committed_at: string;
-          created_at: string;
-        }>
-      >`
+      db<RawStoryRow[]>`
         SELECT
           id::text,
           session_key,
@@ -106,34 +212,29 @@ export async function getPublicStoriesPayload(
           scene_spec,
           render_mode,
           hero_landmark,
+          volume_id::text,
           committed_at::text,
           created_at::text
         FROM commit_stories
         ORDER BY committed_at DESC
         LIMIT ${Math.max(1, Math.min(storyLimit, 60))}
       `,
-      db<
-        Array<{
-          id: string;
-          version: number;
-          frame_type: string;
-          image_url: string;
-          world_state_ledger: unknown;
-          story_count: number;
-          latest_story_id: string | null;
-          created_at: string;
-        }>
-      >`
+      db<RawHeroRow[]>`
         SELECT
           id::text,
           version::int,
           frame_type,
           image_url,
           world_state_ledger,
+          beacons,
+          volume_label,
+          status,
+          world_prompt,
           story_count::int,
           latest_story_id::text,
           created_at::text
         FROM hero_snapshots
+        WHERE COALESCE(status, 'published') = 'published'
         ORDER BY version DESC
         LIMIT ${Math.max(1, Math.min(heroLimit, 30))}
       `,
@@ -142,42 +243,8 @@ export async function getPublicStoriesPayload(
       `,
     ]);
 
-    const stories: CommitStory[] = storyRows.map((row) => {
-      const category = normalizeCategory(row.category);
-      const parsedSpec = parseJsonField<CommitSceneSpec | null>(row.scene_spec, null);
-      return {
-        ...row,
-        commit_shas: row.is_private ? [] : row.commit_shas || [],
-        category,
-        render_mode: normalizeRenderMode(row.render_mode),
-        scene_spec: parsedSpec
-          ? sanitizeSceneSpec(parsedSpec, {
-              repoName: row.repo_name,
-              title: row.title,
-              category,
-            })
-          : null,
-        diff_stats: parseJsonField<DiffStats>(row.diff_stats, {
-          files: 0,
-          additions: 0,
-          deletions: 0,
-        }),
-      };
-    });
-
-    const heroes: HeroSnapshot[] = heroRows.map((row) => ({
-      ...row,
-      frame_type: row.frame_type === "delta" ? "delta" : "keyframe",
-      world_state_ledger: parseJsonField<WorldStateLedger>(
-        row.world_state_ledger,
-        {
-          theme: "SalehSpace Engineering Universe",
-          zones: [],
-          landmarks: [],
-          summary: "",
-        }
-      ),
-    }));
+    const stories = storyRows.map(mapStoryRow);
+    const heroes = heroRows.map(mapHeroRow);
 
     return {
       hero: heroes[0] ?? null,
@@ -192,6 +259,209 @@ export async function getPublicStoriesPayload(
     console.error("getPublicStoriesPayload failed:", error);
     return EMPTY_PAYLOAD;
   }
+}
+
+export async function getAdminClippingsData(): Promise<StoriesPayload> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const [storyRows, heroRows, countRows] = await Promise.all([
+    db<RawStoryRow[]>`
+      SELECT
+        id::text,
+        session_key,
+        repo_name,
+        is_private,
+        commit_shas,
+        CASE WHEN is_private THEN NULL ELSE commit_url END AS commit_url,
+        title,
+        explanation,
+        category,
+        significance::int,
+        diff_stats,
+        image_url,
+        scene_spec,
+        render_mode,
+        hero_landmark,
+        volume_id::text,
+        committed_at::text,
+        created_at::text
+      FROM commit_stories
+      ORDER BY committed_at DESC
+      LIMIT 60
+    `,
+    db<RawHeroRow[]>`
+      SELECT
+        id::text,
+        version::int,
+        frame_type,
+        image_url,
+        world_state_ledger,
+        beacons,
+        volume_label,
+        status,
+        world_prompt,
+        story_count::int,
+        latest_story_id::text,
+        created_at::text
+      FROM hero_snapshots
+      ORDER BY version DESC
+      LIMIT 30
+    `,
+    db<Array<{ count: number }>>`
+      SELECT COUNT(*)::int AS count FROM commit_stories
+    `,
+  ]);
+
+  const stories = storyRows.map(mapStoryRow);
+  const heroes = heroRows.map(mapHeroRow);
+
+  return {
+    hero: heroes[0] ?? null,
+    heroes,
+    stories,
+    totalStories: countRows[0]?.count ?? stories.length,
+  };
+}
+
+export async function getHeroById(heroId: string): Promise<HeroSnapshot | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const [row] = await db<RawHeroRow[]>`
+    SELECT
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+    FROM hero_snapshots
+    WHERE id = ${heroId}::uuid
+    LIMIT 1
+  `;
+  return row ? mapHeroRow(row) : null;
+}
+
+export async function updateHeroVolumeMeta(
+  heroId: string,
+  updates: {
+    beacons?: BeaconMap;
+    volume_label?: string | null;
+    status?: HeroStatus;
+    world_prompt?: string | null;
+  }
+): Promise<HeroSnapshot | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const existing = await getHeroById(heroId);
+  if (!existing) return null;
+
+  const nextBeacons =
+    updates.beacons !== undefined ? sanitizeBeaconMap(updates.beacons) : existing.beacons;
+  const nextLabel =
+    updates.volume_label !== undefined ? updates.volume_label : existing.volume_label;
+  const nextStatus =
+    updates.status !== undefined ? normalizeHeroStatus(updates.status) : existing.status;
+  const nextPrompt =
+    updates.world_prompt !== undefined ? updates.world_prompt : existing.world_prompt;
+
+  const [row] = await db<RawHeroRow[]>`
+    UPDATE hero_snapshots
+    SET
+      beacons = ${JSON.stringify(nextBeacons)}::jsonb,
+      volume_label = ${nextLabel},
+      status = ${nextStatus},
+      world_prompt = ${nextPrompt}
+    WHERE id = ${heroId}::uuid
+    RETURNING
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+  `;
+  return row ? mapHeroRow(row) : null;
+}
+
+export async function createHeroVolumeSnapshot(input: {
+  image_url: string;
+  volume_label: string;
+  status: HeroStatus;
+  world_prompt: string | null;
+  beacons: BeaconMap;
+  stories: CommitStory[];
+}): Promise<HeroSnapshot> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const [latest] = await db<Array<{ version: number }>>`
+    SELECT version::int FROM hero_snapshots ORDER BY version DESC LIMIT 1
+  `;
+  const nextVersion = (latest?.version || 0) + 1;
+  const cleanBeacons = sanitizeBeaconMap(input.beacons);
+
+  const ledger: WorldStateLedger = {
+    theme: input.volume_label || `Volume ${nextVersion}`,
+    zones: [...new Set(input.stories.map((s) => s.repo_name))],
+    landmarks: input.stories.map((s) => ({
+      zone: s.repo_name,
+      element: s.hero_landmark || s.title,
+      story_title: s.title,
+      category: s.category,
+      added_at: s.committed_at,
+    })),
+    summary: `${input.stories.length} clippings in ${input.volume_label || `Vol. ${nextVersion}`}.`,
+  };
+
+  const latestStoryId = input.stories[0]?.id ?? null;
+
+  const [row] = await db<RawHeroRow[]>`
+    INSERT INTO hero_snapshots (
+      version, frame_type, image_url, world_state_ledger,
+      beacons, volume_label, status, world_prompt, story_count, latest_story_id
+    ) VALUES (
+      ${nextVersion},
+      'keyframe',
+      ${input.image_url},
+      ${JSON.stringify(ledger)}::jsonb,
+      ${JSON.stringify(cleanBeacons)}::jsonb,
+      ${input.volume_label},
+      ${normalizeHeroStatus(input.status)},
+      ${input.world_prompt},
+      ${input.stories.length},
+      ${latestStoryId}::uuid
+    )
+    RETURNING
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+  `;
+
+  return mapHeroRow(row);
 }
 
 export interface SyncContext {
@@ -219,24 +489,17 @@ export async function getStorySyncContext(): Promise<SyncContext> {
       db<Array<{ count: number }>>`
         SELECT COUNT(*)::int AS count FROM commit_stories
       `,
-      db<
-        Array<{
-          id: string;
-          version: number;
-          frame_type: string;
-          image_url: string;
-          world_state_ledger: unknown;
-          story_count: number;
-          latest_story_id: string | null;
-          created_at: string;
-        }>
-      >`
+      db<RawHeroRow[]>`
         SELECT
           id::text,
           version::int,
           frame_type,
           image_url,
           world_state_ledger,
+          beacons,
+          volume_label,
+          status,
+          world_prompt,
           story_count::int,
           latest_story_id::text,
           created_at::text
@@ -250,21 +513,7 @@ export async function getStorySyncContext(): Promise<SyncContext> {
     ]);
 
   const latestHeroRow = heroRows[0];
-  const latestHero: HeroSnapshot | null = latestHeroRow
-    ? {
-        ...latestHeroRow,
-        frame_type: latestHeroRow.frame_type === "delta" ? "delta" : "keyframe",
-        world_state_ledger: parseJsonField<WorldStateLedger>(
-          latestHeroRow.world_state_ledger,
-          {
-            theme: "SalehSpace Engineering Universe",
-            zones: [],
-            landmarks: [],
-            summary: "",
-          }
-        ),
-      }
-    : null;
+  const latestHero: HeroSnapshot | null = latestHeroRow ? mapHeroRow(latestHeroRow) : null;
 
   return {
     lastSyncedAt: stateRows[0]?.last_synced_at ?? null,
@@ -386,15 +635,22 @@ export async function ingestCommitStories(payload: IngestPayload): Promise<{
       const latestStoryId = payload.hero.latest_story_session_key
         ? sessionKeyToId.get(payload.hero.latest_story_session_key) ?? null
         : null;
+      const cleanBeacons = sanitizeBeaconMap(payload.hero.beacons || {});
+      const status = normalizeHeroStatus(payload.hero.status);
 
       await sql`
         INSERT INTO hero_snapshots (
-          version, frame_type, image_url, world_state_ledger, story_count, latest_story_id
+          version, frame_type, image_url, world_state_ledger,
+          beacons, volume_label, status, world_prompt, story_count, latest_story_id
         ) VALUES (
           ${payload.hero.version},
           ${payload.hero.frame_type === "delta" ? "delta" : "keyframe"},
           ${payload.hero.image_url},
           ${JSON.stringify(payload.hero.world_state_ledger || {})}::jsonb,
+          ${JSON.stringify(cleanBeacons)}::jsonb,
+          ${payload.hero.volume_label ?? null},
+          ${status},
+          ${payload.hero.world_prompt ?? null},
           ${payload.hero.story_count},
           ${latestStoryId}::uuid
         )
@@ -402,6 +658,13 @@ export async function ingestCommitStories(payload: IngestPayload): Promise<{
           frame_type = EXCLUDED.frame_type,
           image_url = EXCLUDED.image_url,
           world_state_ledger = EXCLUDED.world_state_ledger,
+          beacons = CASE
+            WHEN EXCLUDED.beacons = '{}'::jsonb THEN hero_snapshots.beacons
+            ELSE EXCLUDED.beacons
+          END,
+          volume_label = COALESCE(EXCLUDED.volume_label, hero_snapshots.volume_label),
+          status = EXCLUDED.status,
+          world_prompt = COALESCE(EXCLUDED.world_prompt, hero_snapshots.world_prompt),
           story_count = EXCLUDED.story_count,
           latest_story_id = COALESCE(EXCLUDED.latest_story_id, hero_snapshots.latest_story_id)
       `;

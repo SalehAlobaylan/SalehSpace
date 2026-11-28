@@ -195,7 +195,7 @@ export default function CommitUniverseCanvas({
 
     // Smooth animation loop with tab-visibility pause
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
     const baseCamX = camera.position.x;
     const baseCamY = camera.position.y;
     const baseCamZ = camera.position.z;
@@ -207,7 +207,7 @@ export default function CommitUniverseCanvas({
       rafId = requestAnimationFrame(animate);
       if (!isActiveRef.current || document.hidden) return;
 
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startTime) * 0.001;
 
       // Smooth scale-in entrance
       rootGroup.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);

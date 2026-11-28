@@ -42,7 +42,7 @@ export interface TrackOpts {
   utmSource?: string | null;
   utmMedium?: string | null;
   utmCampaign?: string | null;
-  kind?: "pageview" | "outbound" | "engagement";
+  kind?: "pageview" | "click" | "outbound" | "engagement";
   timeOnPageMs?: number | null;
   maxScrollPct?: number | null;
   meta?: Record<string, unknown> | null;
@@ -69,6 +69,7 @@ export async function trackVisitor(headers: Headers, opts: TrackOpts = {}): Prom
   const geo = getGeoFromHeaders(headers);
   const device = parseDevice(userAgent);
   const path = cleanText(opts.path, 500);
+  if (path && (path.startsWith("/admin") || path.includes("/admin/"))) return;
   const referrer = cleanText(opts.referrer);
   const utmSource = cleanText(opts.utmSource, 255);
   const utmMedium = cleanText(opts.utmMedium, 255);

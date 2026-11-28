@@ -60,10 +60,19 @@ export default function CommitStoryShowcase({
 
   // Primary visual mode: Living Interactive Panoramic Mural in Three.js (Kinetic 3D Sculptures kept as toggle)
   const [viewMode, setViewMode] = useState<"art" | "3d">(hasAnyArt ? "art" : "3d");
+  const [selectedHeroId, setSelectedHeroId] = useState<string | null>(data.hero?.id ?? null);
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
   const [hoveredRepo, setHoveredRepo] = useState<string | null>(null);
 
   const pillRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const activeHero = useMemo(() => {
+    if (selectedHeroId) {
+      const match = data.heroes.find((h) => h.id === selectedHeroId);
+      if (match) return match;
+    }
+    return data.hero ?? data.heroes[0] ?? null;
+  }, [data.hero, data.heroes, selectedHeroId]);
 
   const focusedIndex = useMemo(
     () => (focusedStoryId ? data.stories.findIndex((s) => s.id === focusedStoryId) : -1),
@@ -82,7 +91,7 @@ export default function CommitStoryShowcase({
   }, [data.stories]);
 
   const fallbackHeroUrl =
-    data.hero?.image_url ||
+    activeHero?.image_url ||
     data.stories.find((s) => Boolean(s.image_url))?.image_url ||
     null;
 
@@ -279,10 +288,10 @@ export default function CommitStoryShowcase({
             </div>
           )}
 
-          {/* Quiet ← 1 / 7 → Stepper */}
+          {/* Quiet ← 1 / 7 → Stepper + Optional Volume Switcher */}
           {hasStories && (
             <div
-              className={`mt-5 flex items-center gap-2 text-xs font-mono text-[#FDF4E3]/75 ${
+              className={`mt-5 flex flex-wrap items-center gap-2 text-xs font-mono text-[#FDF4E3]/75 ${
                 isRTL ? "flex-row-reverse justify-end" : ""
               }`}
             >
@@ -307,6 +316,31 @@ export default function CommitStoryShowcase({
               >
                 <ChevronRight className={`w-3.5 h-3.5 ${isRTL ? "rotate-180" : ""}`} />
               </button>
+
+              {data.heroes.length > 1 && viewMode === "art" && (
+                <div className="flex items-center gap-1 ml-2">
+                  {data.heroes.slice(0, 4).map((vol) => {
+                    const isCur = activeHero?.id === vol.id;
+                    return (
+                      <button
+                        key={vol.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedHeroId(vol.id);
+                          setFocusedStoryId(null);
+                        }}
+                        className={`px-2 py-1 rounded-md text-[10px] border transition-colors cursor-pointer ${
+                          isCur
+                            ? "bg-[#40E0D0]/20 border-[#40E0D0] text-[#40E0D0]"
+                            : "bg-[#0E8B85]/40 border-[#40E0D0]/20 text-[#FDF4E3]/70 hover:border-[#40E0D0]/60"
+                        }`}
+                      >
+                        {vol.volume_label || `Vol. ${vol.version}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -317,6 +351,7 @@ export default function CommitStoryShowcase({
             <LivingMuralCanvas
               muralUrl={fallbackHeroUrl}
               stories={data.stories}
+              beacons={activeHero?.beacons}
               focusedStoryId={focusedStoryId}
               hoveredRepo={hoveredRepo}
               onSelectStory={(id) => setFocusedStoryId(id)}

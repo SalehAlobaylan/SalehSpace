@@ -296,16 +296,25 @@ async function submitIngestPayload(payload, args) {
           : null;
         await tx`
           INSERT INTO hero_snapshots (
-            version, frame_type, image_url, world_state_ledger, story_count, latest_story_id
+            version, frame_type, image_url, world_state_ledger,
+            beacons, volume_label, status, world_prompt, story_count, latest_story_id
           ) VALUES (
             ${payload.hero.version}, ${payload.hero.frame_type}, ${payload.hero.image_url},
             ${JSON.stringify(payload.hero.world_state_ledger || {})}::jsonb,
+            ${JSON.stringify(payload.hero.beacons || {})}::jsonb,
+            ${payload.hero.volume_label ?? null},
+            ${payload.hero.status || "draft"},
+            ${payload.hero.world_prompt ?? null},
             ${payload.hero.story_count}, ${latestStoryId}::uuid
           )
           ON CONFLICT (version) DO UPDATE SET
             frame_type = EXCLUDED.frame_type,
             image_url = EXCLUDED.image_url,
             world_state_ledger = EXCLUDED.world_state_ledger,
+            beacons = CASE WHEN EXCLUDED.beacons = '{}'::jsonb THEN hero_snapshots.beacons ELSE EXCLUDED.beacons END,
+            volume_label = COALESCE(EXCLUDED.volume_label, hero_snapshots.volume_label),
+            status = EXCLUDED.status,
+            world_prompt = COALESCE(EXCLUDED.world_prompt, hero_snapshots.world_prompt),
             story_count = EXCLUDED.story_count
         `;
       }
@@ -1295,8 +1304,9 @@ async function main() {
     }
   }
 
-  // Decide whether to update the Comprehensive Hero Mural (only in image/hybrid modes)
+  // Decide whether to draft an updated Volume Mural (capacity-bound at 7 landmarks per Volume)
   let heroPayload = null;
+  const VOLUME_MAX_LANDMARKS = Math.max(5, Number(process.env.VOLUME_MAX_LANDMARKS || "7"));
   const totalStoriesAfter = (syncContext.totalStories || 0) + generatedStories.length;
   const latestHero = syncContext.latestHero;
   const storiesSinceHero = totalStoriesAfter - (latestHero?.story_count || 0);
@@ -1307,11 +1317,8 @@ async function main() {
 
   if (shouldUpdateHero) {
     const nextVersion = (latestHero?.version || 0) + 1;
-    const isKeyframe = nextVersion === 1 || nextVersion % HERO_KEYFRAME_EVERY_K === 0;
-    const frameType = isKeyframe ? "keyframe" : "delta";
-
     const prevLedger = latestHero?.world_state_ledger || {
-      theme: "SalehSpace Engineering Universe",
+      theme: "SalehSpace Clippings",
       zones: [],
       landmarks: [],
       summary: "",
@@ -1325,46 +1332,53 @@ async function main() {
       added_at: s.committed_at,
     }));
 
-    const mergedLandmarks = [...(prevLedger.landmarks || []), ...newLandmarks].slice(-40);
-    const mergedZones = [...new Set([...(prevLedger.zones || []), ...newLandmarks.map((l) => l.zone)])];
+    // Roll over to a fresh Volume keyframe once the current Volume reaches capacity (7 landmarks)
+    const prevCount = (prevLedger.landmarks || []).length;
+    const rolloverToNewVolume = !latestHero?.image_url || prevCount >= VOLUME_MAX_LANDMARKS;
+    const frameType = rolloverToNewVolume ? "keyframe" : "delta";
+    const activeLandmarks = rolloverToNewVolume
+      ? newLandmarks.slice(-VOLUME_MAX_LANDMARKS)
+      : [...(prevLedger.landmarks || []), ...newLandmarks].slice(-VOLUME_MAX_LANDMARKS);
+    const mergedZones = [...new Set(activeLandmarks.map((l) => l.zone))];
+
+    const monthLabel = new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+    const volumeLabel = `Vol. ${nextVersion} · ${monthLabel}`;
 
     const worldStateLedger = {
-      theme: "SalehSpace Engineering Universe",
+      theme: volumeLabel,
       zones: mergedZones,
-      landmarks: mergedLandmarks,
-      summary: `${totalStoriesAfter} engineering milestones across ${mergedZones.join(", ")}.`,
+      landmarks: activeLandmarks,
+      summary: `${activeLandmarks.length} clippings in ${volumeLabel}.`,
     };
 
-    console.log(`[commit-stories] Generating Hero v${nextVersion} (${frameType})...`);
+    console.log(`[commit-stories] Drafting Volume Mural v${nextVersion} (${frameType})...`);
     let heroBuffer;
+    let usedPrompt = "";
 
-    if (frameType === "keyframe" || !latestHero?.image_url) {
-      const landmarkLines = mergedLandmarks
+    if (frameType === "keyframe") {
+      const landmarkLines = activeLandmarks
         .map((l, idx) => `${idx + 1}. [${l.zone}] ${l.element}`)
         .join("\n");
-      const keyframePrompt = `${STYLE_BIBLE}\n\nCreate a grand, cohesive panoramic isometric world-map mural representing an engineer's evolving software universe ("SalehSpace"). Organize the landscape into connected floating architectural islands/zones (${mergedZones.join(", ")}) linked by glowing amber data bridges, seamlessly weaving together all of these landmarks:\n${landmarkLines}\nKeep the composition balanced, serene, and richly detailed with zero text.`;
-      heroBuffer = anchorBuffer
-        ? await editImageWithReferences(keyframePrompt, [anchorBuffer], "1536x1024")
-        : await generateImage(keyframePrompt, "1536x1024");
+      usedPrompt = `${STYLE_BIBLE}\n\nCreate a vibrant, wide 16:9 panoramic hand-drawn world weaving together these real creations naturally across distinct areas with generous breathing room:\n${landmarkLines}\nKeep the composition optimistic, lively, and richly detailed with strictly ZERO text.`;
+      heroBuffer = await generateImage(usedPrompt, "1536x1024");
     } else {
       const prevHeroBuffer = await loadImageBuffer(latestHero.image_url);
-      const deltaList = newLandmarks.map((l) => `- In zone "${l.zone}": add ${l.element}`).join("\n");
-      const deltaPrompt = `${STYLE_BIBLE}\n\nTake the first reference image (the existing panoramic SalehSpace engineering world mural) and preserve all existing islands, landmarks, and composition. Organically expand and weave in the following new architectural landmarks inspired by the additional reference drawing(s):\n${deltaList}\nKeep the same deep teal/cream/amber style, seamless lighting, and zero text.`;
-      heroBuffer = await editImageWithReferences(
-        deltaPrompt,
-        [prevHeroBuffer, ...newlyGeneratedBuffers.slice(-2)],
-        "1536x1024"
-      );
+      const deltaList = newLandmarks.map((l) => `- Add ${l.element} (${l.zone})`).join("\n");
+      usedPrompt = `${STYLE_BIBLE}\n\nPreserve every existing landmark in this panoramic ligne-claire editorial illustration in its exact position and ink style. Organically weave in the following new creation(s) into open space without crowding:\n${deltaList}\nStrictly ZERO text.`;
+      heroBuffer = await editImageWithReferences(usedPrompt, [prevHeroBuffer], "1536x1024");
     }
 
     const storedHero = await storeImage(`heroes/hero-v${nextVersion}-${frameType}.png`, heroBuffer);
-    console.log(`  ↳ Stored Hero v${nextVersion} (${storedHero.backend}): ${storedHero.url}`);
+    console.log(`  ↳ Stored Draft Volume v${nextVersion} (${storedHero.backend}): ${storedHero.url}`);
 
     heroPayload = {
       version: nextVersion,
       frame_type: frameType,
       image_url: storedHero.url,
       world_state_ledger: worldStateLedger,
+      volume_label: volumeLabel,
+      status: "draft",
+      world_prompt: usedPrompt,
       story_count: totalStoriesAfter,
       latest_story_session_key: generatedStories[generatedStories.length - 1]?.session_key ?? null,
     };
@@ -1387,6 +1401,31 @@ async function main() {
     },
     args
   );
+
+  // Notify Saleh via Resend when a new Draft Volume Mural is ready for 1-click review
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const notifyEmail = process.env.CLIPPINGS_NOTIFY_EMAIL?.trim() || process.env.CONTACT_EMAIL?.trim();
+  if (heroPayload && resendKey && notifyEmail) {
+    const siteUrl = (process.env.SITE_URL || "https://salehspace.dev").replace(/\/+$/, "");
+    try {
+      await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${resendKey}`,
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL?.trim() || "SalehSpace <onboarding@resend.dev>",
+          to: [notifyEmail],
+          subject: `New Clippings Draft Ready: ${heroPayload.volume_label}`,
+          html: `<p>A new Clippings Volume mural (<strong>${heroPayload.volume_label}</strong>) is ready for review.</p><p><a href="${siteUrl}/admin/clippings">Open Clippings Beacon Studio →</a> to run Auto-Detect Beacons, nudge pins if needed, and click Publish Live.</p>`,
+        }),
+      });
+      console.log(`  ↳ Sent draft review email to ${notifyEmail}`);
+    } catch (err) {
+      console.warn(`Warning: Resend notification failed (${err.message})`);
+    }
+  }
 
   console.log("[commit-stories] Sync finished:", JSON.stringify(ingestResult));
 }

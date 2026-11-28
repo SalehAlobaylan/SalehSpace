@@ -1,6 +1,5 @@
 import HomeClient from "@/components/homeClient";
 import GithubCard from "@/components/githubCard/githubCard";
-import AuthButton from "@/components/admin/authButton";
 import VisitorStats from "@/components/admin/visitorStats";
 import { getPublicStoriesPayload } from "@/lib/commitStories";
 import { promises as fs } from "fs";
@@ -28,7 +27,6 @@ export default async function Home({
         posts={posts}
         storiesData={storiesData}
       />
-      <AuthButton />
       <VisitorStats locale={Locale} />
     </>
   );

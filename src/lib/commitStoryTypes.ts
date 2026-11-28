@@ -11,6 +11,20 @@ export type StoryCategory =
 
 export type StoryRenderMode = "3d" | "image" | "hybrid";
 
+export type HeroStatus = "draft" | "published" | "archived";
+
+export interface MuralBeacon {
+  /** Normalized horizontal coordinate [0..1] (0 = left, 1 = right) */
+  x: number;
+  /** Normalized vertical coordinate [0..1] (0 = top, 1 = bottom) */
+  y: number;
+  /** Camera zoom factor (typically 1.6..2.6) */
+  zoom: number;
+  source: "vision" | "manual";
+}
+
+export type BeaconMap = Record<string, MuralBeacon>;
+
 export interface DiffStats {
   files: number;
   additions: number;
@@ -34,6 +48,7 @@ export interface CommitStory {
   scene_spec: CommitSceneSpec | null;
   render_mode: StoryRenderMode;
   hero_landmark: string | null;
+  volume_id: string | null;
   committed_at: string;
   created_at: string;
 }
@@ -59,6 +74,10 @@ export interface HeroSnapshot {
   frame_type: "keyframe" | "delta";
   image_url: string;
   world_state_ledger: WorldStateLedger;
+  beacons: BeaconMap;
+  volume_label: string | null;
+  status: HeroStatus;
+  world_prompt: string | null;
   story_count: number;
   latest_story_id: string | null;
   created_at: string;
@@ -109,6 +128,10 @@ export interface IngestHeroInput {
   frame_type: "keyframe" | "delta";
   image_url: string;
   world_state_ledger: WorldStateLedger;
+  beacons?: BeaconMap;
+  volume_label?: string | null;
+  status?: HeroStatus;
+  world_prompt?: string | null;
   story_count: number;
   latest_story_session_key?: string | null;
 }

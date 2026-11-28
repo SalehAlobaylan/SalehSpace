@@ -7,21 +7,21 @@ import { hashIp } from "@/lib/ipHash";
 
 export const runtime = "nodejs";
 
-// Cheap per-instance cooldown so a scripted client can't inflate stats.
+// Separate per-instance cooldowns: 2s for pageviews, 250ms for clicks/outbound
 const cooldown = new Map<string, number>();
-const COOLDOWN_MS = 2_000;
-const MAX_KEYS = 5_000;
+const PAGEVIEW_COOLDOWN_MS = 2_000;
+const CLICK_COOLDOWN_MS = 250;
+const MAX_KEYS = 8_000;
 
-function isCooledDown(ipHash: string): boolean {
+function isCooledDown(key: string, windowMs: number): boolean {
   const now = Date.now();
-  const last = cooldown.get(ipHash);
-  if (last && now - last < COOLDOWN_MS) return true;
+  const last = cooldown.get(key);
+  if (last && now - last < windowMs) return true;
   if (cooldown.size >= MAX_KEYS) {
-    // Drop the oldest half to bound memory.
     const entries = [...cooldown.entries()].sort((a, b) => a[1] - b[1]);
     for (let i = 0; i < Math.ceil(entries.length / 2); i++) cooldown.delete(entries[i][0]);
   }
-  cooldown.set(ipHash, now);
+  cooldown.set(key, now);
   return false;
 }
 
@@ -45,22 +45,35 @@ export async function POST(request: Request) {
       body = {};
     }
 
-    const ip = getClientIp(request.headers);
-    const ipHash = hashIp(ip);
-    if (ipHash && isCooledDown(ipHash)) {
-      return NextResponse.json({ success: true }); // silently drop, don't signal rate limit to bots
-    }
-
     const str = (v: unknown, max: number): string | null =>
       typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 
+    const path = str(body.path, 500);
+    // Never pollute visitor analytics with admin dashboard visits/clicks
+    if (path && (path.startsWith("/admin") || path.includes("/admin/"))) {
+      return NextResponse.json({ success: true });
+    }
+
     const engagement = body.engagement === true;
     const rawKind = typeof body.kind === "string" ? body.kind : null;
-    const kind: "pageview" | "outbound" | "engagement" = engagement
+    const kind: "pageview" | "click" | "outbound" | "engagement" = engagement
       ? "engagement"
-      : rawKind === "outbound"
-        ? "outbound"
-        : "pageview";
+      : rawKind === "click"
+        ? "click"
+        : rawKind === "outbound"
+          ? "outbound"
+          : "pageview";
+
+    const ip = getClientIp(request.headers);
+    const ipHash = hashIp(ip);
+    if (ipHash) {
+      const isClickEvent = kind === "click" || kind === "outbound";
+      const bucketKey = `${ipHash}:${isClickEvent ? "c" : kind}`;
+      const windowMs = isClickEvent ? CLICK_COOLDOWN_MS : PAGEVIEW_COOLDOWN_MS;
+      if (isCooledDown(bucketKey, windowMs)) {
+        return NextResponse.json({ success: true });
+      }
+    }
 
     const timeOnPageMs =
       typeof body.time_on_page_ms === "number" && Number.isFinite(body.time_on_page_ms)
@@ -70,9 +83,11 @@ export async function POST(request: Request) {
       typeof body.max_scroll_pct === "number" && Number.isFinite(body.max_scroll_pct)
         ? Math.max(0, Math.min(100, Math.round(body.max_scroll_pct)))
         : null;
-    const meta = body.meta && typeof body.meta === "object" ? (body.meta as Record<string, unknown>) : null;
+    const meta =
+      body.meta && typeof body.meta === "object"
+        ? (body.meta as Record<string, unknown>)
+        : null;
 
-    const path = str(body.path, 500);
     const referrer = str(body.referrer, 1000);
 
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
