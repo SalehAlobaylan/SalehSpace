@@ -24,11 +24,12 @@
   --highlight: #F2CC8F;
 }
 
+html,
 body {
   background-color: var(--bg-main);
   color: var(--text-main);
   font-family: var(--font-sans), sans-serif;
-  overflow: hidden; /* No Page Scroll */
+  overflow: clip; /* Prevent programmatic scrollIntoView / focus shift on outer viewport */
 }
 
 .serif { font-family: var(--font-serif), serif; }

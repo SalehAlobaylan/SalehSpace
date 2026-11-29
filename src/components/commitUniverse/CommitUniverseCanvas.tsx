@@ -120,41 +120,51 @@ export default function CommitUniverseCanvas({
       camera.position.set(0, 1.25, 8.6);
     }
 
-    // Gentle directed mouse parallax + Overview crystal picking
+    // Gentle directed mouse parallax + Overview crystal picking (touch-first safe)
+    const isCoarsePointer =
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(pointer: coarse)").matches);
     const mouse = { x: 0, y: 0 };
     const pointerNdc = new THREE.Vector2(-10, -10);
     const raycaster = new THREE.Raycaster();
     let hoveredStoryId: string | null = null;
 
+    const pickCrystalAtClient = (clientX: number, clientY: number) => {
+      if (!overview) return null;
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
+      pointerNdc.set(nx, ny);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(
+        overview.crystals.map((c) => c.hitTarget),
+        false
+      );
+      if (hits.length === 0) return null;
+      const sid = hits[0].object.userData?.storyId as string | undefined;
+      return overview.crystals.find((c) => c.story.id === sid) ?? null;
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
+      if (isCoarsePointer || e.pointerType === "touch") return;
       const rect = container.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-      mouse.x = nx;
-      mouse.y = ny;
-      pointerNdc.set(nx, ny);
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
 
       if (overview) {
-        raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(
-          overview.crystals.map((c) => c.hitTarget),
-          false
-        );
-        if (hits.length > 0) {
-          const sid = hits[0].object.userData?.storyId as string | undefined;
-          const found = overview.crystals.find((c) => c.story.id === sid);
-          if (found) {
-            hoveredStoryId = found.story.id;
-            container.style.cursor = "pointer";
-            setHoverPill({
-              title: found.story.title,
-              repo: found.story.repo_name,
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-            });
-            return;
-          }
+        const found = pickCrystalAtClient(e.clientX, e.clientY);
+        if (found) {
+          hoveredStoryId = found.story.id;
+          container.style.cursor = "pointer";
+          setHoverPill({
+            title: found.story.title,
+            repo: found.story.repo_name,
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+          });
+          return;
         }
         if (hoveredStoryId !== null) {
           hoveredStoryId = null;
@@ -172,9 +182,12 @@ export default function CommitUniverseCanvas({
       setHoverPill(null);
     };
 
-    const handleClick = () => {
-      if (overview && hoveredStoryId) {
-        onSelectStoryRef.current(hoveredStoryId);
+    const handleClick = (e: MouseEvent) => {
+      if (!overview) return;
+      const found = pickCrystalAtClient(e.clientX, e.clientY);
+      const targetId = found?.story.id ?? hoveredStoryId;
+      if (targetId) {
+        onSelectStoryRef.current(targetId);
       }
     };
 

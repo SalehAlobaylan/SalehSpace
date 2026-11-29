@@ -68,48 +68,44 @@ export default function HomeClient({
   }, [showTechStackModal, router]);
 
   return (
-    <main className="relative w-full h-dvh flex flex-col overflow-hidden bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
-      {/* Joyful Sunlit Honey & Turquoise Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-[#FFB703]/22 blur-[120px]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -right-24 w-[520px] h-[520px] rounded-full bg-[#40E0D0]/20 blur-[130px]"
-      />
+    <main className="relative w-full h-dvh flex flex-col overflow-clip bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
+      {/* Joyful Sunlit Honey & Turquoise Ambient Glow (isolated inside overflow-clip so glows never inflate scrollWidth) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip">
+        <div className="absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-[#FFB703]/22 blur-[120px]" />
+        <div className="absolute -bottom-40 -right-24 w-[520px] h-[520px] rounded-full bg-[#40E0D0]/20 blur-[130px]" />
+      </div>
 
-      {/* SINGLE CLEAN TOP BAR — Instant Access to Identity, Labeled Socials, Nav & Language */}
+      {/* SINGLE CLEAN TOP BAR — Strict 2-Row Max on Mobile, 1 Row on Desktop */}
       <header
-        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/75 backdrop-blur-md px-5 md:px-10 py-3 flex flex-wrap items-center justify-between gap-3 ${
+        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/85 backdrop-blur-md px-3.5 md:px-10 py-2 md:py-3 flex flex-wrap items-center justify-between gap-y-1.5 gap-x-2 md:gap-3 ${
           isRTL ? "flex-row-reverse" : ""
         }`}
       >
         {/* Stealth Admin Trigger (before name, non-clickable cursor, double-click only) + Identity */}
         <div
-          className={`flex items-center gap-1.5 ${
+          className={`flex items-center gap-1 min-w-0 ${
             isRTL ? "flex-row-reverse" : ""
           }`}
         >
           <span
             aria-hidden="true"
             onDoubleClick={() => router.push("/admin/clippings")}
-            className="w-5 h-7 -ml-3 select-none cursor-default"
+            className="w-4 h-7 -ml-2.5 select-none cursor-default shrink-0"
           />
           <button
             type="button"
             onClick={() => changeTab("overview")}
-            className={`cursor-pointer ${isRTL ? "text-right" : "text-left"}`}
+            className={`cursor-pointer min-w-0 ${isRTL ? "text-right" : "text-left"}`}
           >
             <h1
-              className={`text-lg md:text-xl font-bold tracking-tight leading-tight text-[#F6E5C6] ${
+              className={`text-[15px] sm:text-lg md:text-xl font-bold tracking-tight leading-tight text-[#F6E5C6] truncate ${
                 isRTL ? "font-arabic" : "serif"
               }`}
             >
               {t.name}
             </h1>
             <p
-              className={`text-[10px] uppercase tracking-[0.2em] text-[#F6E5C6]/65 font-medium ${
+              className={`text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-[#F6E5C6]/65 font-medium truncate ${
                 isRTL ? "font-arabic" : ""
               }`}
             >
@@ -125,7 +121,7 @@ export default function HomeClient({
 
         {/* Navigation + Language */}
         <div
-          className={`flex items-center gap-2.5 ${
+          className={`flex items-center gap-1.5 md:gap-2.5 ${
             isRTL ? "flex-row-reverse" : ""
           }`}
         >
@@ -142,7 +138,7 @@ export default function HomeClient({
                 key={tab.id}
                 type="button"
                 onClick={() => changeTab(tab.id)}
-                className={`px-3.5 py-1.5 text-xs font-medium transition-colors rounded-md ${
+                className={`px-2.5 md:px-3.5 py-1 md:py-1.5 text-[11px] md:text-xs font-medium transition-colors rounded-md ${
                   activeTab === tab.id
                     ? "text-[#054A47] bg-[#40E0D0] font-semibold cursor-default"
                     : "text-[#FDF4E3]/90 hover:text-white cursor-pointer"
@@ -157,16 +153,16 @@ export default function HomeClient({
         </div>
 
         {/* Mobile Labeled Socials Row */}
-        <div className="w-full md:hidden border-t border-[#F6E5C6]/10 pt-2 [&_>div]:!py-0">
+        <div className="w-full md:hidden border-t border-[#40E0D0]/15 pt-1.5 [&_>div]:!py-0">
           <Socials onGithubClick={() => changeTab("github")} />
         </div>
       </header>
 
       {/* MAIN CONTENT AREA */}
-      <div className="flex-1 min-h-0 relative">
+      <div className="flex-1 min-h-0 relative overflow-clip">
         {/* TAB 1: OVERVIEW — Directed 3D Editorial Stage */}
         <section
-          className={`absolute inset-0 transition-opacity duration-400 ${
+          className={`absolute inset-0 overflow-clip transition-opacity duration-400 ${
             activeTab === "overview"
               ? "opacity-100 pointer-events-auto z-10"
               : "opacity-0 pointer-events-none z-0"
@@ -216,14 +212,14 @@ export default function HomeClient({
         )}
       </div>
 
-      {/* PRESERVED TECH STACK DRAWER (Clean Light Teal, Zero Heavy Shadows) */}
+      {/* PRESERVED TECH STACK DRAWER (Native Bottom Sheet on Mobile, Centered Modal on Desktop) */}
       {showTechStackModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#045C5A]/80 backdrop-blur-md flex items-end md:items-center justify-center p-3 md:p-6 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-[#045C5A]/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-6 animate-in fade-in duration-200"
           onClick={() => setShowTechStackModal(false)}
         >
           <div
-            className="relative w-full max-w-3xl max-h-[82dvh] overflow-y-auto rounded-2xl border border-[#F6E5C6]/20 bg-[#066D6A] p-5 md:p-8"
+            className="relative w-full max-w-3xl max-h-[86dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl border-t md:border border-[#40E0D0]/25 bg-[#096E69] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-8"
             onClick={(e) => e.stopPropagation()}
           >
             <button
