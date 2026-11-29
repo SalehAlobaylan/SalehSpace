@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Box,
   ChevronLeft,
   ChevronRight,
   Code2,
-  Image as ImageIcon,
   Lock,
   Sparkles,
 } from "lucide-react";
@@ -21,7 +19,6 @@ import {
   formatProjectName,
   formatVolumeLabel,
 } from "@/lib/clippingDisplay";
-import CommitUniverseCanvas from "./commitUniverse/CommitUniverseCanvas";
 import LivingMuralCanvas from "./commitUniverse/LivingMuralCanvas";
 
 const CATEGORY_DOT: Record<StoryCategory, string> = {
@@ -62,10 +59,6 @@ export default function CommitStoryShowcase({
     locale === "ar" && s.explanation_ar ? s.explanation_ar : s.explanation;
 
   const hasStories = data.stories.length > 0;
-  const hasAnyArt =
-    Boolean(data.hero?.image_url) || data.stories.some((s) => Boolean(s.image_url));
-
-  const [viewMode, setViewMode] = useState<"art" | "3d">(hasAnyArt ? "art" : "3d");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(data.hero?.id ?? null);
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
   const [hoveredRepo, setHoveredRepo] = useState<string | null>(null);
@@ -346,7 +339,7 @@ export default function CommitStoryShowcase({
                   <span>{cs.eyebrow}</span>
                 </span>
 
-                {data.heroes.length > 1 && viewMode === "art" && (
+                {data.heroes.length > 1 && (
                   <div
                     className={`inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5 ${
                       isRTL ? "flex-row-reverse" : ""
@@ -463,7 +456,7 @@ export default function CommitStoryShowcase({
 
         {/* Visual Stage — True 50% Mobile Canvas (h-[50dvh]), Right Stage on Desktop (lg+) */}
         <div className="order-first lg:order-none flex-none w-full h-[50dvh] min-h-[285px] max-h-[455px] lg:h-full lg:max-h-none lg:flex-1 lg:min-h-[260px] relative">
-          {viewMode === "art" && fallbackHeroUrl ? (
+          {fallbackHeroUrl ? (
             <LivingMuralCanvas
               muralUrl={fallbackHeroUrl}
               stories={data.stories}
@@ -474,14 +467,6 @@ export default function CommitStoryShowcase({
               onStepStory={(dir) => stepChapter(dir)}
               locale={locale}
               isRTL={isRTL}
-              isActive={isActive}
-            />
-          ) : hasStories ? (
-            <CommitUniverseCanvas
-              stories={data.stories}
-              focusedStoryId={focusedStoryId}
-              hoveredRepo={hoveredRepo}
-              onSelectStory={(id) => selectChapter(id)}
               isActive={isActive}
             />
           ) : (
@@ -564,22 +549,8 @@ export default function CommitStoryShowcase({
             </div>
           )}
 
-          {/* Compact Mode & Tech Stack Icons */}
+          {/* Compact Tech Stack Icon */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {hasAnyArt && (
-              <button
-                type="button"
-                onClick={() => setViewMode((m) => (m === "art" ? "3d" : "art"))}
-                title={viewMode === "art" ? cs.mode3d : cs.modeArt}
-                className="p-2 rounded-lg border border-[#40E0D0]/25 bg-[#0E8B85]/70 text-[#FDF4E3]/90 active:scale-95 transition cursor-pointer"
-              >
-                {viewMode === "art" ? (
-                  <Box className="w-4 h-4" />
-                ) : (
-                  <ImageIcon className="w-4 h-4" />
-                )}
-              </button>
-            )}
             {onOpenTechStack && (
               <button
                 type="button"
@@ -678,20 +649,6 @@ export default function CommitStoryShowcase({
           </div>
 
           <div className="shrink-0 flex items-center gap-1.5">
-            {hasAnyArt && (
-              <button
-                type="button"
-                onClick={() => setViewMode((m) => (m === "art" ? "3d" : "art"))}
-                title={viewMode === "art" ? cs.mode3d : cs.modeArt}
-                className="p-2 rounded-lg border border-[#40E0D0]/20 bg-[#0E8B85]/50 text-[#FDF4E3]/85 hover:border-[#40E0D0] hover:text-[#40E0D0] transition-colors cursor-pointer"
-              >
-                {viewMode === "art" ? (
-                  <Box className="w-4 h-4" />
-                ) : (
-                  <ImageIcon className="w-4 h-4" />
-                )}
-              </button>
-            )}
 
             {onOpenTechStack && (
               <button
