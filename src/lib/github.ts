@@ -17,11 +17,36 @@ export type GithubRepo = {
   forks_count: number;
   language: string | null;
   updated_at: string;
+  pushed_at: string;
+  fork?: boolean;
+  archived?: boolean;
+  homepage?: string | null;
+};
+
+export type GithubContributionDay = {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+};
+
+export type GithubContributionWeek = {
+  days: GithubContributionDay[];
+};
+
+export type GithubContributionCalendar = {
+  totalContributions: number;
+  weeks: GithubContributionWeek[];
+};
+
+export type GithubLanguageShare = {
+  name: string;
+  count: number;
+  percent: number;
 };
 
 const GITHUB_API = "https://api.github.com";
-const DEFAULT_FETCH_TIMEOUT_MS = 4000;
-const MAX_README_CHARS = 200_000;
+const GITHUB_GRAPHQL = "https://api.github.com/graphql";
+const DEFAULT_FETCH_TIMEOUT_MS = 4500;
 
 export function getGithubAuthHeaders(): HeadersInit {
   const token = process.env.GITHUB_TOKEN;
@@ -68,112 +93,123 @@ export async function fetchGithubRepos(
     sort?: "updated" | "pushed" | "created";
     direction?: "desc" | "asc";
   }
-) {
-  const limit = Math.max(1, Math.min(50, opts?.limit ?? 5));
-  const sort = opts?.sort ?? "updated";
+): Promise<GithubRepo[]> {
+  const limit = Math.max(1, Math.min(100, opts?.limit ?? 12));
+  const sort = opts?.sort ?? "pushed";
   const direction = opts?.direction ?? "desc";
-  const url = `${GITHUB_API}/users/${username}/repos?per_page=${limit}&sort=${sort}&direction=${direction}`;
+  const url = `${GITHUB_API}/users/${username}/repos?per_page=${limit}&sort=${sort}&direction=${direction}&type=owner`;
   const res = await fetchWithTimeout(url, {
     headers: getGithubAuthHeaders(),
-    timeoutMs: 4000,
+    timeoutMs: 4500,
   });
   if (!res.ok) throw new Error(`Failed to fetch repos: ${res.status}`);
   const data = (await res.json()) as GithubRepo[];
   return data.slice(0, limit);
 }
 
-export function sanitizeReadmeHtml(html: string): string {
-  let out = html || "";
-  // remove scripts/styles
-  out = out.replace(/<script[\s\S]*?<\/script>/gi, "");
-  out = out.replace(/<style[\s\S]*?<\/style>/gi, "");
-  // drop heavy media/vector content completely
-  out = out.replace(/<img\b[^>]*>/gi, "");
-  out = out.replace(/<source\b[^>]*>/gi, "");
-  out = out.replace(
-    /<(video|audio|iframe|object|embed|svg|picture|canvas)\b[\s\S]*?<\/\1>/gi,
-    ""
-  );
-  // strip inline event handlers and inline styles
-  //   out = out.replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-  //   out = out.replace(/\sstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi, "");
+const LEVEL_MAP: Record<string, 0 | 1 | 2 | 3 | 4> = {
+  NONE: 0,
+  FIRST_QUARTILE: 1,
+  SECOND_QUARTILE: 2,
+  THIRD_QUARTILE: 3,
+  FOURTH_QUARTILE: 4,
+};
 
-  // neutralize javascript: and data: urls
-  //   out = out.replace(/\shref\s*=\s*"\s*javascript:[^"]*"/gi, ' href="#"');
-  //   out = out.replace(/\shref\s*=\s*'\s*javascript:[^']*'/gi, ' href="#"');
-  //   out = out.replace(/\s(src|href)\s*=\s*"\s*data:[^"]*"/gi, "");
-  //   out = out.replace(/\s(src|href)\s*=\s*'\s*data:[^']*'/gi, "");
+export async function fetchGithubContributions(
+  username: string
+): Promise<GithubContributionCalendar | null> {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return null;
 
-  // ensure safe anchors
-  //   out = out.replace(/<a\b([^>]*)>/gi, (_m, attrs: string) => {
-  //     let a = attrs || "";
-  //     if (!/\btarget\s*=/.test(a)) a += ' target="_blank"';
-  //     if (!/\brel\s*=/.test(a)) a += ' rel="noopener noreferrer nofollow"';
-  //     return `<a${a}>`;
-  //   });
+  const query = `
+    query ($login: String!) {
+      user(login: $login) {
+        contributionsCollection {
+          contributionCalendar {
+            totalContributions
+            weeks {
+              contributionDays {
+                date
+                contributionCount
+                contributionLevel
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
 
-  // remove empty anchors (no inner text and no nested content) *empty tables*
-  out = out.replace(/<a\b[^>]*>\s*<\/a>/gi, "");
+  try {
+    const res = await fetchWithTimeout(GITHUB_GRAPHQL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query, variables: { login: username } }),
+      timeoutMs: 5000,
+    });
 
-  // remove markdown-accessiblity-table
-  out = out.replace(
-    /<markdown-accessiblity-table[\s\S]*?<\/markdown-accessiblity-table>/gi,
-    ""
-  );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: {
+        user?: {
+          contributionsCollection?: {
+            contributionCalendar?: {
+              totalContributions: number;
+              weeks: {
+                contributionDays: {
+                  date: string;
+                  contributionCount: number;
+                  contributionLevel: string;
+                }[];
+              }[];
+            };
+          };
+        };
+      };
+    };
 
-  // hide leftover section headings that reference stripped media (socials, stack, worked with)
-  out = out.replace(
-    /<(h[1-6]|p|div)[^>]*>\s*(?:🌐\s*)?Socials:?\s*<\/\1>/gi,
-    ""
-  );
-  out = out.replace(
-    /<(h[1-6]|p|div)[^>]*>\s*Stacked\s+in\s+these\s*<\/\1>/gi,
-    ""
-  );
-  out = out.replace(
-    /<(h[1-6]|p|div)[^>]*>\s*And\s+worked\s+with\s+these\s*<\/\1>/gi,
-    ""
-  );
+    const cal = json.data?.user?.contributionsCollection?.contributionCalendar;
+    if (!cal) return null;
 
-  // remove now-empty lists/paragraphs created by media stripping
-  //   out = out.replace(/<ul[^>]*>\s*<\/ul>/gi, "");
-  //   out = out.replace(/<ol[^>]*>\s*<\/ol>/gi, "");
-  //   out = out.replace(/<p[^>]*>\s*<\/p>/gi, "");
-
-  // collapse empty table rows/cells and strip fully *empty tables*
-  out = out.replace(/<t[hd][^>]*>\s*<\/t[hd]>/gi, "");
-  out = out.replace(/<tr[^>]*>\s*<\/tr>/gi, "");
-  out = out.replace(/<thead[^>]*>\s*<\/thead>/gi, "");
-  out = out.replace(/<tbody[^>]*>\s*<\/tbody>/gi, "");
-  out = out.replace(/<table[^>]*>\s*<\/table>/gi, "");
-
-  // collapse excessive whitespace
-  //   out = out.replace(/\s{2,}/g, " ");
-  // cap size
-  if (out.length > MAX_README_CHARS) {
-    out =
-      out.slice(0, MAX_README_CHARS) +
-      "\n<p><em>Truncated. View full README on GitHub.</em></p>";
+    return {
+      totalContributions: cal.totalContributions,
+      weeks: cal.weeks.map((w) => ({
+        days: w.contributionDays.map((d) => ({
+          date: d.date,
+          count: d.contributionCount,
+          level: LEVEL_MAP[d.contributionLevel] ?? 0,
+        })),
+      })),
+    };
+  } catch {
+    return null;
   }
-  return out.trim();
 }
 
-export async function fetchGithubReadmeHtml(
-  owner: string,
-  repo: string,
-  opts?: { timeoutMs?: number }
-): Promise<string> {
-  const res = await fetchWithTimeout(
-    `${GITHUB_API}/repos/${owner}/${repo}/readme`,
-    {
-      headers: {
-        ...getGithubAuthHeaders(),
-        Accept: "application/vnd.github.v3.html",
-      },
-      timeoutMs: opts?.timeoutMs ?? 4500,
-    }
-  );
-  if (!res.ok) throw new Error(`Failed to fetch README: ${res.status}`);
-  const html = await res.text();
-  return sanitizeReadmeHtml(html);
+export function computeLanguageShares(
+  repos: GithubRepo[],
+  maxItems = 5
+): GithubLanguageShare[] {
+  const counts = new Map<string, number>();
+  let total = 0;
+
+  for (const repo of repos) {
+    if (repo.fork || repo.archived || !repo.language) continue;
+    counts.set(repo.language, (counts.get(repo.language) ?? 0) + 1);
+    total += 1;
+  }
+
+  if (total === 0) return [];
+
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxItems)
+    .map(([name, count]) => ({
+      name,
+      count,
+      percent: Math.round((count / total) * 100),
+    }));
 }

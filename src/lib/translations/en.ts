@@ -85,6 +85,12 @@ export interface Translation {
     stars: string;
     forks: string;
     noDescription: string;
+    contributionsTitle: string;
+    contributionsCount: string;
+    languagesTitle: string;
+    less: string;
+    more: string;
+    backToOverview: string;
   };
   productsShowcase: {
     pillWahb: string;
@@ -333,14 +339,20 @@ export const en: Translation = {
 
   // GitHub Card
   github: {
-    viewOnGithub: "View on GitHub →",
-    followers: "Followers",
-    repos: "Repos",
-    recentRepos: "Recent Repositories",
+    viewOnGithub: "Open on GitHub",
+    followers: "followers",
+    repos: "repos",
+    recentRepos: "Active Repositories",
     viewRepo: "View Repo",
     stars: "stars",
     forks: "forks",
     noDescription: "No description available.",
+    contributionsTitle: "Activity · Last 12 months",
+    contributionsCount: "contributions",
+    languagesTitle: "Languages",
+    less: "Less",
+    more: "More",
+    backToOverview: "Back to Overview",
   },
 
   // Products Showcase

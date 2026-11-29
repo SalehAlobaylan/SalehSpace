@@ -49,21 +49,21 @@ export default function ContactModal({ isOpen, onClose }: ContactModalProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      {/* Backdrop — matches GitHub popup */}
+      <div className="absolute inset-0 bg-[#043F3D]/55 backdrop-blur-sm" />
 
-      {/* Modal */}
+      {/* Modal — sunlit teal editorial surface */}
       <div
-        className={`relative w-full max-w-md bg-[#066D6A] border border-[#F6E5C6]/20 rounded-2xl shadow-2xl p-6 md:p-8 transform transition-all duration-300 ${isRTL ? "text-right" : ""}`}
+        className={`relative w-full max-w-md bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0D827C] border border-[#40E0D0]/25 rounded-2xl shadow-2xl shadow-[#032E2D]/50 text-[#FDF4E3] p-6 md:p-8 transform transition-all duration-300 ${isRTL ? "text-right" : ""}`}
         onClick={(e) => e.stopPropagation()}
         dir={isRTL ? "rtl" : "ltr"}
       >
         {/* Copied Notification Banner */}
         <div
-          className={`absolute -top-14 left-1/2 -translate-x-1/2 mx-4 px-5 py-2.5 bg-[#FFB703] text-[#013837] font-semibold rounded-lg shadow-lg transform transition-all duration-400 flex items-center gap-2 ${
+          className={`absolute -top-14 left-1/2 -translate-x-1/2 mx-4 px-5 py-2.5 bg-[#FFB703] text-[#054A47] font-semibold rounded-full shadow-lg transform transition-all duration-300 flex items-center gap-2 ${
             copied
               ? "opacity-100 translate-y-0 scale-100"
               : "opacity-0 -translate-y-4 scale-95 pointer-events-none"
@@ -78,45 +78,45 @@ export default function ContactModal({ isOpen, onClose }: ContactModalProps) {
         {/* Close Button */}
         <button
           onClick={onClose}
-          className={`absolute top-4 ${isRTL ? "left-4" : "right-4"} p-2 text-[#F6E5C6]/60 hover:text-[#FFB703] transition-colors rounded-lg hover:bg-[#013837]/30`}
+          className={`absolute top-4 ${isRTL ? "left-4" : "right-4"} p-1.5 text-[#FDF4E3]/65 hover:text-[#FFB703] hover:bg-[#FDF4E3]/10 transition-colors rounded-lg cursor-pointer`}
           aria-label={t.contact.close}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
 
         {/* Header */}
         <div className={`mb-5 ${isRTL ? "text-right" : "text-left"}`}>
-          <h2 className={`text-2xl font-bold text-[#F6E5C6] mb-2 ${isRTL ? "font-arabic" : ""}`}>
+          <h2 className={`text-2xl font-bold text-[#FDF4E3] mb-1.5 ${isRTL ? "font-arabic" : "serif"}`}>
             {t.contact.title}
           </h2>
-          <p className={`text-sm text-[#F6E5C6]/60 leading-relaxed ${isRTL ? "font-arabic" : ""}`}>
+          <p className={`text-sm text-[#FDF4E3]/70 leading-relaxed ${isRTL ? "font-arabic" : ""}`}>
             {t.contact.emailIntro}
           </p>
         </div>
 
         {/* Email label */}
-        <div className={`text-xs font-medium uppercase tracking-wider text-[#F6E5C6]/50 mb-2 ${isRTL ? "font-arabic" : ""}`}>
+        <div className={`text-xs font-medium text-[#FDF4E3]/60 mb-2 ${isRTL ? "font-arabic" : "uppercase tracking-[0.14em] font-mono"}`}>
           {t.contact.email}
         </div>
 
         {/* Email container: selectable address + copy button */}
         <div className="flex items-stretch gap-2">
           <div
-            className="flex-1 min-w-0 flex items-center px-4 py-3 bg-[#013837]/60 border border-[#F6E5C6]/20 rounded-xl"
+            className="flex-1 min-w-0 flex items-center px-4 py-3 bg-[#065956]/55 border border-[#40E0D0]/20 rounded-xl"
             dir="ltr"
           >
-            <span className="font-mono text-sm md:text-base text-[#F6E5C6] truncate select-all">
+            <span className="font-mono text-sm md:text-base text-[#FDF4E3] truncate select-all">
               {EMAIL}
             </span>
           </div>
           <button
             onClick={copyEmail}
-            className={`shrink-0 flex items-center justify-center gap-2 px-4 rounded-xl font-medium text-sm transition-all duration-300 cursor-pointer ${
+            className={`shrink-0 flex items-center justify-center gap-2 px-4 rounded-xl font-semibold text-sm transition-colors duration-200 cursor-pointer ${
               copied
-                ? "bg-green-500 text-white"
-                : "bg-[#FFB703] text-[#013837] hover:bg-[#FFB703]/90 hover:shadow-lg"
+                ? "bg-[#FFB703] text-[#054A47]"
+                : "bg-[#40E0D0] text-[#054A47] hover:bg-[#5ce8da]"
             } ${isRTL ? "font-arabic" : ""}`}
             aria-label={t.contact.copy}
           >

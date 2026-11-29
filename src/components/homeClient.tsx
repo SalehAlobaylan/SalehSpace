@@ -2,19 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, X } from "lucide-react";
+import { X } from "lucide-react";
 import TechStack from "@/components/techStack";
 import CommitStoryShowcase from "@/components/commitStoryShowcase";
 import Socials from "@/components/socials";
 import LanguageSwitcher from "@/components/languageSwitcher";
 import ProductsShowcase from "@/components/productsShowcase";
-import StarField from "@/components/starField";
 
 import { useLocale } from "@/lib/localeContext";
 import type { Post } from "@/components/postsCarousel";
 import type { StoriesPayload } from "@/lib/commitStoryTypes";
 
-type TabId = "overview" | "products" | "github";
+type TabId = "overview" | "products";
 
 export default function HomeClient({
   githubSection,
@@ -27,6 +26,7 @@ export default function HomeClient({
 }) {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [showTechStackModal, setShowTechStackModal] = useState(false);
+  const [showGithubModal, setShowGithubModal] = useState(false);
   const [showcaseMounted, setShowcaseMounted] = useState(false);
 
   const router = useRouter();
@@ -56,7 +56,9 @@ export default function HomeClient({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showTechStackModal && e.key === "Escape") {
+      if (showGithubModal && e.key === "Escape") {
+        setShowGithubModal(false);
+      } else if (showTechStackModal && e.key === "Escape") {
         setShowTechStackModal(false);
       } else if (e.altKey && e.shiftKey && (e.key === "A" || e.key === "a")) {
         e.preventDefault();
@@ -65,7 +67,7 @@ export default function HomeClient({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showTechStackModal, router]);
+  }, [showGithubModal, showTechStackModal, router]);
 
   return (
     <main className="relative w-full h-dvh flex flex-col overflow-clip bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
@@ -116,7 +118,7 @@ export default function HomeClient({
 
         {/* Clearly Labeled Socials — Always Immediately Accessible */}
         <div className="hidden md:flex items-center [&_>div]:!py-0">
-          <Socials onGithubClick={() => changeTab("github")} />
+          <Socials onGithubClick={() => setShowGithubModal(true)} />
         </div>
 
         {/* Navigation + Language */}
@@ -154,7 +156,7 @@ export default function HomeClient({
 
         {/* Mobile Labeled Socials Row (~8% viewport height with generous breathing room) */}
         <div className="w-full md:hidden border-t border-[#40E0D0]/15 mt-1 pt-3.5 pb-2.5 flex items-center">
-          <Socials onGithubClick={() => changeTab("github")} />
+          <Socials onGithubClick={() => setShowGithubModal(true)} />
         </div>
       </header>
 
@@ -191,26 +193,33 @@ export default function HomeClient({
           )}
         </section>
 
-        {/* TAB 3: GITHUB */}
-        {activeTab === "github" && (
-          <section className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-[#045C5A]/95 backdrop-blur-sm">
-            <StarField count={60} opacity={0.4} size={0.05} driftSpeed={0.0003} />
-            <div className="relative z-10 w-full max-w-3xl max-h-full overflow-y-auto rounded-2xl border border-[#F6E5C6]/20 bg-[#066D6A]/85 p-4 md:p-6">
-              <div className="mb-3">
-                <button
-                  type="button"
-                  onClick={() => changeTab("overview")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-[#045C5A] text-[#F6E5C6] border border-[#F6E5C6]/20 hover:border-[#FFB703] hover:text-[#FFB703] transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className={`w-3.5 h-3.5 ${isRTL ? "rotate-180" : ""}`} />
-                  <span>{locale === "ar" ? "العودة للنظرة العامة" : "Back to Overview"}</span>
-                </button>
-              </div>
-              {githubSection}
-            </div>
-          </section>
-        )}
+
       </div>
+
+      {/* GITHUB POPUP LAYER (Bottom Sheet on Mobile, Floating Editorial Modal on Desktop — keeps page visible underneath) */}
+      {showGithubModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#043F3D]/55 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6 animate-in fade-in duration-200"
+          onClick={() => setShowGithubModal(false)}
+        >
+          <div
+            className="relative w-full max-w-3xl max-h-[86dvh] overflow-y-auto no-scrollbar rounded-t-2xl md:rounded-2xl border-t md:border border-[#40E0D0]/25 bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0D827C] shadow-2xl shadow-[#032E2D]/50 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-7"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowGithubModal(false)}
+              aria-label="Close GitHub overview"
+              className={`absolute top-4 ${
+                isRTL ? "left-4" : "right-4"
+              } p-1.5 rounded-lg text-[#FDF4E3]/65 hover:text-[#FFB703] hover:bg-[#FDF4E3]/10 transition-colors cursor-pointer`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+            {githubSection}
+          </div>
+        </div>
+      )}
 
       {/* PRESERVED TECH STACK DRAWER (Native Bottom Sheet on Mobile, Centered Modal on Desktop) */}
       {showTechStackModal && (

@@ -96,14 +96,20 @@ export const ar: Translation = {
 
   // GitHub Card
   github: {
-    viewOnGithub: "← عرض على جيت هب",
-    followers: "المتابعون",
-    repos: "المستودعات",
-    recentRepos: "المستودعات الأخيرة",
+    viewOnGithub: "افتح على جيت هب",
+    followers: "متابع",
+    repos: "مستودع",
+    recentRepos: "المستودعات النشطة",
     viewRepo: "عرض المستودع",
     stars: "نجوم",
     forks: "تفرعات",
     noDescription: "لا يوجد وصف متاح.",
+    contributionsTitle: "النشاط · آخر 12 شهراً",
+    contributionsCount: "مساهمة",
+    languagesTitle: "اللغات",
+    less: "أقل",
+    more: "أكثر",
+    backToOverview: "العودة للنظرة العامة",
   },
 
   // Products Showcase

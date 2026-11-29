@@ -1,14 +1,75 @@
 import type { CommitStory, StoryCategory } from "./commitStoryTypes";
 
-const KNOWN_PROJECTS: Record<string, { en: string; ar: string }> = {
-  "c4isr-systems": { en: "EMAD", ar: "عماد" },
-  emad: { en: "EMAD", ar: "عماد" },
-  dawha: { en: "Dawha", ar: "دوحة" },
-  "feed-lab": { en: "Wahb Feed Lab", ar: "مختبر وهب" },
-  wahb: { en: "Wahb", ar: "وهب" },
-  salehspace: { en: "SalehSpace", ar: "مساحة صالح" },
-  silah: { en: "Silah Legal", ar: "صلة القانوني" },
+const KNOWN_PROJECTS: Record<
+  string,
+  { en: string; ar: string; taglineEn?: string; taglineAr?: string }
+> = {
+  "c4isr-systems": {
+    en: "EMAD",
+    ar: "عماد",
+    taglineEn: "Geospatial intelligence & 3D defense simulation workspace",
+    taglineAr: "منصة خرائط للسياق العام والاستخبارات والمحاكاة ثلاثية الأبعاد",
+  },
+  emad: {
+    en: "EMAD",
+    ar: "عماد",
+    taglineEn: "Geospatial intelligence & 3D defense simulation workspace",
+    taglineAr: "منصة خرائط للسياق العام والاستخبارات والمحاكاة ثلاثية الأبعاد",
+  },
+  dawha: {
+    en: "Dawha",
+    ar: "دوحة",
+    taglineEn: "Arabic tribal genealogy & historical cartography platform",
+    taglineAr: "منصة عربية لتتبّع أنساب القبائل وربط كل ادعاء بمصدره",
+  },
+  "feed-lab": {
+    en: "Wahb Feed Lab",
+    ar: "مختبر وهب",
+    taglineEn: "Local studio for diagnosing and tuning Wahb feeds",
+    taglineAr: "استوديو محلي لفحص وتشخيص خلاصات وهب للأخبار والبودكاست",
+  },
+  wahb: {
+    en: "Wahb",
+    ar: "وهب",
+    taglineEn: "Production social & news platform powered by a 7-signal ranking engine",
+    taglineAr: "منصة تواصل وأخبار مبنية على محرك ترتيب بسبع إشارات",
+  },
+  salehspace: {
+    en: "SalehSpace",
+    ar: "مساحة صالح",
+    taglineEn: "Personal portfolio and living build journal",
+    taglineAr: "الموقع الشخصي ويوميات البناء المرئية",
+  },
+  silah: {
+    en: "Silah Legal",
+    ar: "صلة القانوني",
+    taglineEn: "AI-assisted legal workspace for Saudi law firms",
+    taglineAr: "بيئة عمل قانونية مدعومة بالذكاء الاصطناعي لمكاتب المحاماة في السعودية",
+  },
 };
+
+export function getKnownProjectMeta(
+  repoName: string,
+  locale: "en" | "ar"
+): { name: string; tagline: string | null; isKnown: boolean } {
+  const key = repoName.toLowerCase().trim();
+  const known = KNOWN_PROJECTS[key];
+  if (known) {
+    return {
+      name: locale === "ar" ? known.ar : known.en,
+      tagline:
+        locale === "ar"
+          ? known.taglineAr ?? known.taglineEn ?? null
+          : known.taglineEn ?? null,
+      isKnown: true,
+    };
+  }
+  return {
+    name: titleCaseSlug(repoName),
+    tagline: null,
+    isKnown: false,
+  };
+}
 
 const CATEGORY_LABELS: Record<StoryCategory, { en: string; ar: string }> = {
   architecture: { en: "Architecture", ar: "معمارية" },
