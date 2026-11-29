@@ -152,8 +152,8 @@ export default function HomeClient({
           <LanguageSwitcher />
         </div>
 
-        {/* Mobile Labeled Socials Row */}
-        <div className="w-full md:hidden border-t border-[#40E0D0]/15 pt-1.5 [&_>div]:!py-0">
+        {/* Mobile Labeled Socials Row (~8% viewport height with generous breathing room) */}
+        <div className="w-full md:hidden border-t border-[#40E0D0]/15 mt-1 pt-3.5 pb-2.5 flex items-center">
           <Socials onGithubClick={() => changeTab("github")} />
         </div>
       </header>

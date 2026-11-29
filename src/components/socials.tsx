@@ -88,14 +88,14 @@ export default function Socials({ onGithubClick, compact = false }: SocialsProps
 
   return (
     <>
-      <div className={`flex flex-wrap justify-around sm:justify-center gap-2.5 md:gap-4 pt-1.5 md:pt-2 pb-1 md:pb-6 ${isRTL ? "flex-row-reverse" : ""}`}>
+      <div className={`flex flex-wrap justify-between sm:justify-center gap-3 md:gap-7 w-full md:w-auto px-1 md:px-0 ${isRTL ? "flex-row-reverse" : ""}`}>
         <button
           onClick={onGithubClick}
-          className="flex items-center gap-1.5 text-[10px] md:text-xs hover:text-[#FFB703] transition-colors group cursor-pointer"
+          className="flex items-center gap-2 md:gap-2.5 text-xs sm:text-[13px] md:text-sm font-medium hover:text-[#FFB703] transition-colors group cursor-pointer"
           aria-label="GitHub"
         >
           <svg
-            className="w-4 h-4 md:w-4 md:h-4 opacity-70 group-hover:opacity-100"
+            className="w-5 h-5 md:w-[21px] md:h-[21px] opacity-85 group-hover:opacity-100 shrink-0"
             fill="currentColor"
             viewBox="0 0 24 24"
           >
@@ -111,11 +111,11 @@ export default function Socials({ onGithubClick, compact = false }: SocialsProps
           href="https://linkedin.com/in/salehalobaylan"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 text-[10px] md:text-xs hover:text-[#FFB703] transition-colors group"
+          className="flex items-center gap-2 md:gap-2.5 text-xs sm:text-[13px] md:text-sm font-medium hover:text-[#FFB703] transition-colors group"
           aria-label="LinkedIn"
         >
           <svg
-            className="w-4 h-4 md:w-4 md:h-4 opacity-70 group-hover:opacity-100"
+            className="w-5 h-5 md:w-[21px] md:h-[21px] opacity-85 group-hover:opacity-100 shrink-0"
             fill="currentColor"
             viewBox="0 0 24 24"
           >
@@ -127,11 +127,11 @@ export default function Socials({ onGithubClick, compact = false }: SocialsProps
           href="https://x.com/SAlobaylan"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 text-[10px] md:text-xs hover:text-[#FFB703] transition-colors group"
+          className="flex items-center gap-2 md:gap-2.5 text-xs sm:text-[13px] md:text-sm font-medium hover:text-[#FFB703] transition-colors group"
           aria-label="X / Twitter"
         >
           <svg
-            className="w-4 h-4 md:w-4 md:h-4 opacity-70 group-hover:opacity-100"
+            className="w-[18px] h-[18px] md:w-5 md:h-5 opacity-85 group-hover:opacity-100 shrink-0"
             fill="currentColor"
             viewBox="0 0 24 24"
           >
@@ -141,11 +141,11 @@ export default function Socials({ onGithubClick, compact = false }: SocialsProps
         </a>
         <button
           onClick={handleEmailClick}
-          className="relative flex items-center gap-1.5 text-[10px] md:text-xs hover:text-[#FFB703] transition-colors group cursor-pointer"
+          className="relative flex items-center gap-2 md:gap-2.5 text-xs sm:text-[13px] md:text-sm font-medium hover:text-[#FFB703] transition-colors group cursor-pointer"
           aria-label="Copy email to clipboard"
         >
           <svg
-            className="w-4 h-4 md:w-4 md:h-4 opacity-70 group-hover:opacity-100"
+            className="w-5 h-5 md:w-[21px] md:h-[21px] opacity-85 group-hover:opacity-100 shrink-0"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
