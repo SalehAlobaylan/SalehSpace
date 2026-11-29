@@ -54,6 +54,15 @@ function parseJsonField<T>(val: unknown, fallback: T): T {
   return fallback;
 }
 
+function parseStringArray(val: unknown): string[] {
+  const parsed = parseJsonField<unknown>(val, []);
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean)
+    .slice(0, 4);
+}
+
 export function sanitizeBeaconMap(raw: unknown): BeaconMap {
   const parsed = parseJsonField<Record<string, unknown>>(raw, {});
   const out: BeaconMap = {};
@@ -97,8 +106,16 @@ interface RawStoryRow {
   is_private: boolean;
   commit_shas: string[];
   commit_url: string | null;
+  project_name?: string | null;
+  project_name_ar?: string | null;
+  project_tagline?: string | null;
+  project_tagline_ar?: string | null;
   title: string;
   explanation: string;
+  title_ar?: string | null;
+  explanation_ar?: string | null;
+  highlights?: unknown;
+  highlights_ar?: unknown;
   category: string;
   significance: number;
   diff_stats: unknown;
@@ -136,8 +153,16 @@ function mapStoryRow(row: RawStoryRow): CommitStory {
     is_private: row.is_private,
     commit_shas: row.is_private ? [] : row.commit_shas || [],
     commit_url: row.is_private ? null : row.commit_url,
+    project_name: row.project_name ?? null,
+    project_name_ar: row.project_name_ar ?? null,
+    project_tagline: row.project_tagline ?? null,
+    project_tagline_ar: row.project_tagline_ar ?? null,
     title: row.title,
     explanation: row.explanation,
+    title_ar: row.title_ar ?? null,
+    explanation_ar: row.explanation_ar ?? null,
+    highlights: parseStringArray(row.highlights),
+    highlights_ar: parseStringArray(row.highlights_ar),
     category,
     significance: row.significance,
     diff_stats: parseJsonField<DiffStats>(row.diff_stats, {
@@ -203,8 +228,16 @@ export async function getPublicStoriesPayload(
           is_private,
           commit_shas,
           CASE WHEN is_private THEN NULL ELSE commit_url END AS commit_url,
+          project_name,
+          project_name_ar,
+          project_tagline,
+          project_tagline_ar,
           title,
           explanation,
+          title_ar,
+          explanation_ar,
+          highlights,
+          highlights_ar,
           category,
           significance::int,
           diff_stats,
@@ -274,8 +307,16 @@ export async function getAdminClippingsData(): Promise<StoriesPayload> {
         is_private,
         commit_shas,
         CASE WHEN is_private THEN NULL ELSE commit_url END AS commit_url,
+        project_name,
+        project_name_ar,
+        project_tagline,
+        project_tagline_ar,
         title,
         explanation,
+        title_ar,
+        explanation_ar,
+        highlights,
+        highlights_ar,
         category,
         significance::int,
         diff_stats,
@@ -464,6 +505,131 @@ export async function createHeroVolumeSnapshot(input: {
   return mapHeroRow(row);
 }
 
+export async function getStoryById(storyId: string): Promise<CommitStory | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const [row] = await db<RawStoryRow[]>`
+    SELECT
+      id::text,
+      session_key,
+      repo_name,
+      is_private,
+      commit_shas,
+      CASE WHEN is_private THEN NULL ELSE commit_url END AS commit_url,
+      project_name,
+      project_name_ar,
+      project_tagline,
+      project_tagline_ar,
+      title,
+      explanation,
+      title_ar,
+      explanation_ar,
+      highlights,
+      highlights_ar,
+      category,
+      significance::int,
+      diff_stats,
+      image_url,
+      scene_spec,
+      render_mode,
+      hero_landmark,
+      volume_id::text,
+      committed_at::text,
+      created_at::text
+    FROM commit_stories
+    WHERE id = ${storyId}::uuid
+    LIMIT 1
+  `;
+  return row ? mapStoryRow(row) : null;
+}
+
+export async function updateCommitStoryContent(
+  storyId: string,
+  updates: {
+    project_name?: string | null;
+    project_name_ar?: string | null;
+    project_tagline?: string | null;
+    project_tagline_ar?: string | null;
+    title?: string;
+    explanation?: string;
+    title_ar?: string | null;
+    explanation_ar?: string | null;
+    highlights?: string[];
+    highlights_ar?: string[];
+  }
+): Promise<CommitStory | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const existing = await getStoryById(storyId);
+  if (!existing) return null;
+
+  const nextProjectName =
+    updates.project_name !== undefined ? (updates.project_name?.trim() || null) : existing.project_name;
+  const nextProjectNameAr =
+    updates.project_name_ar !== undefined ? (updates.project_name_ar?.trim() || null) : existing.project_name_ar;
+  const nextTagline =
+    updates.project_tagline !== undefined ? (updates.project_tagline?.trim() || null) : existing.project_tagline;
+  const nextTaglineAr =
+    updates.project_tagline_ar !== undefined ? (updates.project_tagline_ar?.trim() || null) : existing.project_tagline_ar;
+  const nextTitle = updates.title !== undefined ? updates.title.trim() || existing.title : existing.title;
+  const nextExplanation =
+    updates.explanation !== undefined ? updates.explanation.trim() || existing.explanation : existing.explanation;
+  const nextTitleAr =
+    updates.title_ar !== undefined ? (updates.title_ar?.trim() || null) : existing.title_ar;
+  const nextExplanationAr =
+    updates.explanation_ar !== undefined ? (updates.explanation_ar?.trim() || null) : existing.explanation_ar;
+  const nextHighlights =
+    updates.highlights !== undefined ? parseStringArray(updates.highlights) : existing.highlights;
+  const nextHighlightsAr =
+    updates.highlights_ar !== undefined ? parseStringArray(updates.highlights_ar) : existing.highlights_ar;
+
+  const [row] = await db<RawStoryRow[]>`
+    UPDATE commit_stories
+    SET
+      project_name = ${nextProjectName},
+      project_name_ar = ${nextProjectNameAr},
+      project_tagline = ${nextTagline},
+      project_tagline_ar = ${nextTaglineAr},
+      title = ${nextTitle},
+      explanation = ${nextExplanation},
+      title_ar = ${nextTitleAr},
+      explanation_ar = ${nextExplanationAr},
+      highlights = ${JSON.stringify(nextHighlights)}::jsonb,
+      highlights_ar = ${JSON.stringify(nextHighlightsAr)}::jsonb
+    WHERE id = ${storyId}::uuid
+    RETURNING
+      id::text,
+      session_key,
+      repo_name,
+      is_private,
+      commit_shas,
+      CASE WHEN is_private THEN NULL ELSE commit_url END AS commit_url,
+      project_name,
+      project_name_ar,
+      project_tagline,
+      project_tagline_ar,
+      title,
+      explanation,
+      title_ar,
+      explanation_ar,
+      highlights,
+      highlights_ar,
+      category,
+      significance::int,
+      diff_stats,
+      image_url,
+      scene_spec,
+      render_mode,
+      hero_landmark,
+      volume_id::text,
+      committed_at::text,
+      created_at::text
+  `;
+  return row ? mapStoryRow(row) : null;
+}
+
 export interface SyncContext {
   lastSyncedAt: string | null;
   knownShas: string[];
@@ -559,7 +725,9 @@ export async function ingestCommitStories(payload: IngestPayload): Promise<{
         const [row] = await sql<Array<{ id: string }>>`
           INSERT INTO commit_stories (
             session_key, repo_name, is_private, commit_shas, commit_url,
-            title, explanation, category, significance, diff_stats,
+            project_name, project_name_ar, project_tagline, project_tagline_ar,
+            title, explanation, title_ar, explanation_ar, highlights, highlights_ar,
+            category, significance, diff_stats,
             image_url, visual_prompt, scene_spec, render_mode, hero_landmark, committed_at
           ) VALUES (
             ${story.session_key},
@@ -567,8 +735,16 @@ export async function ingestCommitStories(payload: IngestPayload): Promise<{
             ${story.is_private},
             ${story.commit_shas},
             ${commitUrl},
+            ${story.project_name ?? null},
+            ${story.project_name_ar ?? null},
+            ${story.project_tagline ?? null},
+            ${story.project_tagline_ar ?? null},
             ${story.title},
             ${story.explanation},
+            ${story.title_ar ?? null},
+            ${story.explanation_ar ?? null},
+            ${JSON.stringify(parseStringArray(story.highlights))}::jsonb,
+            ${JSON.stringify(parseStringArray(story.highlights_ar))}::jsonb,
             ${category},
             ${significance},
             ${JSON.stringify(story.diff_stats || {})}::jsonb,
@@ -580,8 +756,16 @@ export async function ingestCommitStories(payload: IngestPayload): Promise<{
             ${story.committed_at}::timestamptz
           )
           ON CONFLICT (session_key) DO UPDATE SET
+            project_name = COALESCE(EXCLUDED.project_name, commit_stories.project_name),
+            project_name_ar = COALESCE(EXCLUDED.project_name_ar, commit_stories.project_name_ar),
+            project_tagline = COALESCE(EXCLUDED.project_tagline, commit_stories.project_tagline),
+            project_tagline_ar = COALESCE(EXCLUDED.project_tagline_ar, commit_stories.project_tagline_ar),
             title = EXCLUDED.title,
             explanation = EXCLUDED.explanation,
+            title_ar = COALESCE(EXCLUDED.title_ar, commit_stories.title_ar),
+            explanation_ar = COALESCE(EXCLUDED.explanation_ar, commit_stories.explanation_ar),
+            highlights = CASE WHEN EXCLUDED.highlights = '[]'::jsonb THEN commit_stories.highlights ELSE EXCLUDED.highlights END,
+            highlights_ar = CASE WHEN EXCLUDED.highlights_ar = '[]'::jsonb THEN commit_stories.highlights_ar ELSE EXCLUDED.highlights_ar END,
             category = EXCLUDED.category,
             significance = EXCLUDED.significance,
             diff_stats = EXCLUDED.diff_stats,

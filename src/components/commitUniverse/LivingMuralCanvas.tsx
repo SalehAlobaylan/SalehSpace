@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import type { BeaconMap, CommitStory } from "@/lib/commitStoryTypes";
+import { formatProjectName } from "@/lib/clippingDisplay";
 import { trackClick } from "@/lib/trackClick";
 
 interface LivingMuralCanvasProps {
@@ -178,6 +179,9 @@ export default function LivingMuralCanvas({
 
   const storiesRef = useRef(stories);
   storiesRef.current = stories;
+
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
 
   const beaconsKey = useMemo(() => JSON.stringify(beacons || {}), [beacons]);
 
@@ -452,8 +456,11 @@ export default function LivingMuralCanvas({
           hoveredStoryId = found.story.id;
           container.style.cursor = "pointer";
           setHoverPill({
-            title: found.story.title,
-            repo: found.story.repo_name,
+            title:
+              localeRef.current === "ar" && found.story.title_ar
+                ? found.story.title_ar
+                : found.story.title,
+            repo: formatProjectName(found.story, localeRef.current),
             x: e.clientX - rect.left,
             y: e.clientY - rect.top,
           });

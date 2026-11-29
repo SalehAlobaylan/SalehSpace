@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -46,6 +46,13 @@ export const metadata: Metadata = {
   description: "Backend Engineer Portfolio",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0B7A75",
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -54,7 +61,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${playfair.variable} ${inter.variable} ${jetbrainsMono.variable} ${somar.variable} antialiased font-sans bg-[#045C5A] text-[#F6E5C6]`}
+        className={`${playfair.variable} ${inter.variable} ${jetbrainsMono.variable} ${somar.variable} antialiased font-sans bg-[#0B7A75] text-[#F6E5C6]`}
       >
         {children}
       </body>

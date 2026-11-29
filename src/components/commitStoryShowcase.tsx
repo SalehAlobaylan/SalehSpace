@@ -5,14 +5,10 @@ import {
   Box,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Code2,
-  ExternalLink,
-  GitCommitHorizontal,
   Image as ImageIcon,
   Lock,
   Sparkles,
-  X,
 } from "lucide-react";
 import { useLocale } from "@/lib/localeContext";
 import type {
@@ -20,6 +16,11 @@ import type {
   StoriesPayload,
   StoryCategory,
 } from "@/lib/commitStoryTypes";
+import {
+  formatClippingsSummary,
+  formatProjectName,
+  formatVolumeLabel,
+} from "@/lib/clippingDisplay";
 import CommitUniverseCanvas from "./commitUniverse/CommitUniverseCanvas";
 import LivingMuralCanvas from "./commitUniverse/LivingMuralCanvas";
 
@@ -55,6 +56,10 @@ export default function CommitStoryShowcase({
 }) {
   const { t, locale, isRTL } = useLocale();
   const cs = t.commitStories;
+  const storyTitle = (s: CommitStory) =>
+    locale === "ar" && s.title_ar ? s.title_ar : s.title;
+  const storyExplanation = (s: CommitStory) =>
+    locale === "ar" && s.explanation_ar ? s.explanation_ar : s.explanation;
 
   const hasStories = data.stories.length > 0;
   const hasAnyArt =
@@ -65,7 +70,6 @@ export default function CommitStoryShowcase({
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
   const [hoveredRepo, setHoveredRepo] = useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
-  const [showMobileIndex, setShowMobileIndex] = useState(false);
 
   const pillStripRef = useRef<HTMLDivElement | null>(null);
   const pillRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -88,12 +92,37 @@ export default function CommitStoryShowcase({
     focusedIndex >= 0 ? data.stories[focusedIndex] : null;
 
   const repoGroups = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<
+      string,
+      {
+        latestId: string;
+        label: string;
+        tagline: string | null;
+        count: number;
+        category: StoryCategory;
+      }
+    >();
     for (const s of data.stories) {
-      if (!map.has(s.repo_name)) map.set(s.repo_name, s.id);
+      const existing = map.get(s.repo_name);
+      const tagline =
+        locale === "ar"
+          ? s.project_tagline_ar || s.project_tagline || null
+          : s.project_tagline || null;
+      if (!existing) {
+        map.set(s.repo_name, {
+          latestId: s.id,
+          label: formatProjectName(s, locale),
+          tagline,
+          count: 1,
+          category: s.category,
+        });
+      } else {
+        existing.count += 1;
+        if (!existing.tagline && tagline) existing.tagline = tagline;
+      }
     }
     return [...map.entries()];
-  }, [data.stories]);
+  }, [data.stories, locale]);
 
   const fallbackHeroUrl =
     activeHero?.image_url ||
@@ -103,7 +132,6 @@ export default function CommitStoryShowcase({
   const selectChapter = (id: string | null) => {
     setHasInteracted(true);
     setFocusedStoryId(id);
-    setShowMobileIndex(false);
   };
 
   // Step through: All (-1) -> 0 -> 1 -> ... -> N-1
@@ -156,8 +184,7 @@ export default function CommitStoryShowcase({
         e.preventDefault();
         stepChapter(isRTL ? 1 : -1);
       } else if (e.key === "Escape") {
-        if (showMobileIndex) setShowMobileIndex(false);
-        else if (focusedStoryId) setFocusedStoryId(null);
+        if (focusedStoryId) setFocusedStoryId(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -206,93 +233,125 @@ export default function CommitStoryShowcase({
           }`}
         >
           {focusedStory ? (
-            <div className="space-y-2.5 lg:space-y-3 animate-in fade-in duration-300">
-              <div
-                className={`flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#FDF4E3]/80 ${
-                  isRTL ? "justify-end" : ""
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0E8B85]/80 border border-[#40E0D0]/30 text-[#FFB703] uppercase">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      CATEGORY_DOT[focusedStory.category] || "bg-[#FFB703]"
-                    }`}
-                  />
-                  {focusedStory.category}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  {focusedStory.is_private ? (
-                    <Lock className="w-3 h-3 text-[#FFB703]" />
-                  ) : (
-                    <GitCommitHorizontal className="w-3 h-3 text-[#40E0D0]" />
-                  )}
-                  {focusedStory.repo_name}
-                </span>
-                <span className="opacity-65">
-                  · {formatShortDate(focusedStory.committed_at, locale)}
-                </span>
-              </div>
-
-              <h2
-                className={`text-xl sm:text-2xl md:text-3xl font-bold text-[#FDF4E3] leading-tight ${
-                  isRTL ? "font-arabic" : "serif"
-                }`}
-              >
-                {focusedStory.title}
-              </h2>
-
-              <p className="text-xs sm:text-sm text-[#FDF4E3]/85 leading-relaxed">
-                {focusedStory.explanation}
-              </p>
-
-              {/* Diff Stats & Direct GitHub Link */}
-              <div
-                className={`flex flex-wrap items-center gap-3.5 pt-0.5 text-xs font-mono ${
-                  isRTL ? "justify-end" : ""
-                }`}
-              >
-                <span className="text-[#FDF4E3]/65">
-                  {focusedStory.diff_stats?.files ?? 0} files
-                </span>
-                <span className="text-[#40E0D0]">
-                  +{focusedStory.diff_stats?.additions ?? 0}
-                </span>
-                <span className="text-rose-200">
-                  -{focusedStory.diff_stats?.deletions ?? 0}
-                </span>
-
-                {!focusedStory.is_private && focusedStory.commit_url && (
-                  <a
-                    href={focusedStory.commit_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#FFB703] hover:underline"
-                  >
-                    <span>{cs.viewCommit}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2 lg:space-y-3 animate-in fade-in duration-300">
-              {/* Eyebrow + Integrated Editorial Volume Issue Switcher */}
-              <div
-                className={`flex flex-wrap items-center gap-2 ${
-                  isRTL ? "flex-row-reverse justify-end" : ""
-                }`}
-              >
-                <span
-                  className={`inline-flex items-center gap-1.5 text-[10px] lg:text-[11px] uppercase tracking-[0.2em] text-[#FFB703] font-mono ${
+            <div className="space-y-4 animate-in fade-in duration-300">
+              {/* Prominent Project Identity Block */}
+              <div className="border-b border-[#FDF4E3]/15 pb-3 space-y-1.5">
+                <div
+                  className={`flex items-center justify-between gap-3 ${
                     isRTL ? "flex-row-reverse" : ""
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <div
+                    className={`inline-flex items-center gap-2 ${
+                      isRTL ? "flex-row-reverse" : ""
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        CATEGORY_DOT[focusedStory.category] || "bg-[#FFB703]"
+                      }`}
+                    />
+                    <span
+                      className={`text-sm sm:text-base font-bold tracking-wide text-[#FFB703] ${
+                        isRTL ? "font-arabic tracking-normal" : "uppercase"
+                      }`}
+                    >
+                      {formatProjectName(focusedStory, locale)}
+                    </span>
+                    {focusedStory.is_private && (
+                      <Lock className="w-3.5 h-3.5 text-[#FFB703]/80" />
+                    )}
+                  </div>
+                  <span
+                    className={`text-[11px] text-[#FDF4E3]/60 shrink-0 ${
+                      isRTL ? "font-arabic" : "font-mono"
+                    }`}
+                  >
+                    {formatShortDate(focusedStory.committed_at, locale)}
+                  </span>
+                </div>
+
+                {(locale === "ar"
+                  ? focusedStory.project_tagline_ar || focusedStory.project_tagline
+                  : focusedStory.project_tagline) && (
+                  <p
+                    className={`text-xs text-[#FDF4E3]/72 leading-relaxed ${
+                      isRTL ? "font-arabic" : ""
+                    }`}
+                  >
+                    {locale === "ar"
+                      ? focusedStory.project_tagline_ar || focusedStory.project_tagline
+                      : focusedStory.project_tagline}
+                  </p>
+                )}
+              </div>
+
+              {/* Editorial Story Headline & Narrative */}
+              <div className="space-y-2.5">
+                <h2
+                  className={`text-xl sm:text-2xl md:text-[28px] font-bold text-[#FDF4E3] leading-snug ${
+                    isRTL ? "font-arabic" : "serif"
+                  }`}
+                >
+                  {storyTitle(focusedStory)}
+                </h2>
+
+                <p
+                  className={`text-xs sm:text-sm text-[#FDF4E3]/85 leading-relaxed ${
+                    isRTL ? "font-arabic" : ""
+                  }`}
+                >
+                  {storyExplanation(focusedStory)}
+                </p>
+              </div>
+
+              {/* Scannable Highlights — Concrete Takeaways Instead of Raw Diff Stats */}
+              {((locale === "ar"
+                ? focusedStory.highlights_ar
+                : focusedStory.highlights) || []).length > 0 && (
+                <ul className="pt-1 space-y-2">
+                  {(locale === "ar" && focusedStory.highlights_ar.length > 0
+                    ? focusedStory.highlights_ar
+                    : focusedStory.highlights
+                  ).map((item, idx) => (
+                    <li
+                      key={idx}
+                      className={`flex items-start gap-2.5 text-xs sm:text-[13px] text-[#FDF4E3]/90 leading-snug ${
+                        isRTL ? "flex-row-reverse font-arabic" : ""
+                      }`}
+                    >
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#40E0D0] shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3.5 lg:space-y-4 animate-in fade-in duration-300">
+              {/* Eyebrow + Localized Editorial Issue Switcher */}
+              <div
+                className={`flex items-center justify-between gap-2 ${
+                  isRTL ? "flex-row-reverse" : ""
+                }`}
+              >
+                <span
+                  className={`inline-flex items-center gap-1.5 text-[10px] lg:text-[11px] text-[#FFB703] ${
+                    isRTL
+                      ? "flex-row-reverse font-arabic text-xs"
+                      : "uppercase tracking-[0.2em] font-mono"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{cs.eyebrow}</span>
                 </span>
 
                 {data.heroes.length > 1 && viewMode === "art" && (
-                  <div className="inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5">
+                  <div
+                    className={`inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5 ${
+                      isRTL ? "flex-row-reverse" : ""
+                    }`}
+                  >
                     {data.heroes.slice(0, 4).map((vol) => {
                       const isCur = activeHero?.id === vol.id;
                       return (
@@ -304,13 +363,15 @@ export default function CommitStoryShowcase({
                             setSelectedHeroId(vol.id);
                             setFocusedStoryId(null);
                           }}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono transition-colors cursor-pointer ${
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] transition-colors cursor-pointer ${
+                            isRTL ? "font-arabic" : "font-mono"
+                          } ${
                             isCur
                               ? "bg-[#40E0D0] text-[#054A47] font-semibold"
                               : "text-[#FDF4E3]/70 hover:text-[#FDF4E3]"
                           }`}
                         >
-                          {vol.volume_label || `Vol. ${vol.version}`}
+                          {formatVolumeLabel(vol.volume_label, vol.version, locale)}
                         </button>
                       );
                     })}
@@ -318,46 +379,71 @@ export default function CommitStoryShowcase({
                 )}
               </div>
 
-              <h2
-                className={`text-2xl md:text-4xl font-bold text-[#FDF4E3] leading-tight ${
-                  isRTL ? "font-arabic" : "serif"
-                }`}
-              >
-                {cs.title}
-              </h2>
-
-              <p className="text-xs sm:text-sm md:text-base text-[#FDF4E3]/82 leading-relaxed">
-                {cs.subtitle}
-              </p>
-
-              {/* Interactive Repo Chips */}
-              {hasStories && (
-                <div
-                  className={`flex flex-wrap items-center gap-1.5 lg:gap-2 pt-0.5 ${
-                    isRTL ? "justify-end" : ""
+              {/* Hero Title + Subtitle */}
+              <div className="space-y-2">
+                <h2
+                  className={`text-2xl sm:text-3xl md:text-4xl font-bold text-[#FDF4E3] leading-tight ${
+                    isRTL ? "font-arabic" : "serif"
                   }`}
                 >
-                  <span className="px-2.5 py-0.5 lg:py-1 rounded-full text-[11px] font-mono bg-[#0E8B85]/80 text-[#FFB703] border border-[#40E0D0]/30">
-                    {data.totalStories} {cs.totalCount}
-                  </span>
-                  {repoGroups.slice(0, 5).map(([repo, latestId]) => (
-                    <button
-                      key={repo}
-                      type="button"
-                      onClick={() => selectChapter(latestId)}
-                      onMouseEnter={() => setHoveredRepo(repo)}
-                      onMouseLeave={() => setHoveredRepo(null)}
-                      className="px-2.5 py-0.5 lg:py-1 rounded-full text-[11px] font-mono bg-[#0E8B85]/55 text-[#FDF4E3]/90 border border-[#40E0D0]/20 hover:border-[#40E0D0] hover:text-[#40E0D0] transition-colors cursor-pointer"
-                    >
-                      {repo}
-                    </button>
-                  ))}
+                  {cs.title}
+                </h2>
+
+                <p
+                  className={`text-xs sm:text-sm md:text-[15px] text-[#FDF4E3]/82 leading-relaxed ${
+                    isRTL ? "font-arabic" : ""
+                  }`}
+                >
+                  {cs.subtitle}
+                </p>
+              </div>
+
+              {/* Minimal Project Links + Quiet Count */}
+              {hasStories && (
+                <div className="space-y-2.5 pt-1">
+                  <div
+                    className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 ${
+                      isRTL ? "flex-row-reverse" : ""
+                    }`}
+                  >
+                    {repoGroups.slice(0, 5).map(([repo, group]) => (
+                      <button
+                        key={repo}
+                        type="button"
+                        onClick={() => selectChapter(group.latestId)}
+                        onMouseEnter={() => setHoveredRepo(repo)}
+                        onMouseLeave={() => setHoveredRepo(null)}
+                        className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#FDF4E3]/90 hover:text-[#FFB703] transition-colors cursor-pointer ${
+                          isRTL ? "flex-row-reverse font-arabic" : ""
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            CATEGORY_DOT[group.category] || "bg-[#FFB703]"
+                          }`}
+                        />
+                        <span>{group.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <p
+                    className={`text-[11px] text-[#FDF4E3]/55 ${
+                      isRTL ? "font-arabic" : "font-mono"
+                    }`}
+                  >
+                    {formatClippingsSummary(data.totalStories, repoGroups.length, locale)}
+                  </p>
                 </div>
               )}
 
               {/* Quiet Self-Hiding Micro-Guide (vanishes once visitor interacts) */}
               {!hasInteracted && hasStories && (
-                <p className="pt-1 text-[11px] font-mono text-[#40E0D0]/85 flex items-center gap-1.5">
+                <p
+                  className={`pt-0.5 text-[11px] text-[#FDF4E3]/70 flex items-center gap-1.5 ${
+                    isRTL ? "flex-row-reverse font-arabic" : "font-mono"
+                  }`}
+                >
                   <span className="w-1.5 h-1.5 rounded-full bg-[#40E0D0] animate-pulse shrink-0" />
                   <span className="lg:hidden">
                     {locale === "ar"
@@ -366,8 +452,8 @@ export default function CommitStoryShowcase({
                   </span>
                   <span className="hidden lg:inline">
                     {locale === "ar"
-                      ? "اضغط على أي نقطة مضيئة · أو استخدم الأسهم ← →"
-                      : "Click any glowing beacon · or use ← → keys"}
+                      ? "اضغط على أي مشروع أو نقطة مضيئة للاستكشاف"
+                      : "Click any project or glowing beacon to explore"}
                   </span>
                 </p>
               )}
@@ -408,14 +494,14 @@ export default function CommitStoryShowcase({
 
       {/* UNIFIED EDITORIAL BOTTOM DOCK */}
       <div className="flex-none border-t border-[#40E0D0]/20 bg-[#0B7A75]/82 backdrop-blur-md px-3 md:px-8 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {/* MOBILE DOCK (< md): Clean 1-Thumb Stepper + Untruncated Index Trigger + Icons */}
+        {/* MOBILE DOCK (< md): Clean 1-Thumb Stepper + Minimalist Dot Pagination + Icons */}
         <div
           className={`flex md:hidden items-center justify-between gap-2 ${
             isRTL ? "flex-row-reverse" : ""
           }`}
         >
           {/* Thumb Stepper */}
-          <div className={`flex items-center gap-1 ${isRTL ? "flex-row-reverse" : ""}`}>
+          <div className={`flex items-center gap-1 shrink-0 ${isRTL ? "flex-row-reverse" : ""}`}>
             <button
               type="button"
               onClick={() => stepChapter(-1)}
@@ -434,33 +520,49 @@ export default function CommitStoryShowcase({
             </button>
           </div>
 
-          {/* Center Chapter Pill -> Opens Clean Untruncated Clippings Index Sheet */}
-          <button
-            type="button"
-            onClick={() => {
-              setHasInteracted(true);
-              setShowMobileIndex(true);
-            }}
-            className="flex-1 min-w-0 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#40E0D0]/30 bg-[#0E8B85]/70 text-xs font-mono text-[#FDF4E3] active:scale-[0.99] transition cursor-pointer"
-          >
-            {focusedStory ? (
-              <>
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    CATEGORY_DOT[focusedStory.category] || "bg-[#FFB703]"
-                  }`}
-                />
-                <span className="truncate">
-                  {focusedIndex + 1}/{data.stories.length} · {focusedStory.repo_name}
-                </span>
-              </>
-            ) : (
-              <span className="truncate">
-                {cs.universeView} ({data.stories.length})
-              </span>
-            )}
-            <ChevronUp className="w-3.5 h-3.5 text-[#40E0D0] shrink-0" />
-          </button>
+          {/* Minimalist Dot Pagination (Overview + Stories) */}
+          {hasStories && (
+            <div className="flex-1 min-w-0 flex items-center justify-center overflow-x-auto no-scrollbar">
+              <div
+                className={`flex items-center ${isRTL ? "flex-row-reverse" : ""}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectChapter(null)}
+                  aria-label={cs.universeView}
+                  className="p-1.5 flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all duration-300 ${
+                      focusedStoryId === null
+                        ? "w-4 bg-[#40E0D0]"
+                        : "w-1.5 bg-[#FDF4E3]/30"
+                    }`}
+                  />
+                </button>
+                {data.stories.map((story, idx) => {
+                  const isSelected = focusedStoryId === story.id;
+                  return (
+                    <button
+                      key={story.id}
+                      type="button"
+                      onClick={() => selectChapter(story.id)}
+                      aria-label={`${idx + 1}: ${storyTitle(story)}`}
+                      className="p-1.5 flex items-center justify-center cursor-pointer"
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full transition-all duration-300 ${
+                          isSelected
+                            ? `w-5 ${CATEGORY_DOT[story.category] || "bg-[#FFB703]"}`
+                            : "w-1.5 bg-[#FDF4E3]/35"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Compact Mode & Tech Stack Icons */}
           <div className="flex items-center gap-1.5 shrink-0">
@@ -566,7 +668,9 @@ export default function CommitStoryShowcase({
                         CATEGORY_DOT[story.category] || "bg-[#FFB703]"
                       }`}
                     />
-                    <span className="truncate">{story.title}</span>
+                    <span className={`truncate ${isRTL ? "font-arabic" : ""}`}>
+                      {storyTitle(story)}
+                    </span>
                   </button>
                 );
               })}
@@ -603,84 +707,7 @@ export default function CommitStoryShowcase({
         </div>
       </div>
 
-      {/* MOBILE CLIPPINGS INDEX BOTTOM SHEET (Untruncated, Calm, Easy to Tap) */}
-      {showMobileIndex && (
-        <div
-          className="fixed inset-0 z-50 md:hidden bg-[#044745]/80 backdrop-blur-sm flex items-end animate-in fade-in duration-150"
-          onClick={() => setShowMobileIndex(false)}
-        >
-          <div
-            className="w-full max-h-[76dvh] flex flex-col rounded-t-2xl border-t border-[#40E0D0]/30 bg-[#096E69] text-[#FDF4E3] pb-[max(1rem,env(safe-area-inset-bottom))]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className={`flex items-center justify-between px-5 py-3.5 border-b border-[#40E0D0]/20 ${
-                isRTL ? "flex-row-reverse" : ""
-              }`}
-            >
-              <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
-                {cs.universeView} ({data.stories.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowMobileIndex(false)}
-                aria-label="Close clippings index"
-                className="p-1.5 rounded-lg bg-[#075B57] text-[#FDF4E3]/80 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              <button
-                type="button"
-                onClick={() => selectChapter(null)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-mono transition cursor-pointer ${
-                  focusedStoryId === null
-                    ? "bg-[#40E0D0] text-[#054A47] border-[#40E0D0] font-semibold"
-                    : "bg-[#075B57]/70 text-[#FDF4E3] border-[#40E0D0]/20"
-                }`}
-              >
-                <span>{cs.universeView}</span>
-                <span>{data.stories.length}</span>
-              </button>
-
-              {data.stories.map((story, idx) => {
-                const isSelected = focusedStoryId === story.id;
-                return (
-                  <button
-                    key={story.id}
-                    type="button"
-                    onClick={() => selectChapter(story.id)}
-                    className={`w-full flex items-start gap-3 px-3.5 py-2.5 rounded-xl border transition cursor-pointer ${
-                      isRTL ? "flex-row-reverse text-right" : "text-left"
-                    } ${
-                      isSelected
-                        ? "bg-[#0E8B85] border-[#40E0D0] text-[#FDF4E3]"
-                        : "bg-[#075B57]/55 border-[#40E0D0]/15 text-[#FDF4E3]/88"
-                    }`}
-                  >
-                    <span
-                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
-                        CATEGORY_DOT[story.category] || "bg-[#FFB703]"
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium leading-snug">
-                        {story.title}
-                      </div>
-                      <div className="mt-0.5 text-[11px] font-mono text-[#FDF4E3]/65">
-                        #{idx + 1} · {story.repo_name} ·{" "}
-                        {formatShortDate(story.committed_at, locale)}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

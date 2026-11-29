@@ -87,4 +87,12 @@ npm run sync:posts
 - `--id <id>`: Custom ID for the post
 - `--update-existing`: Update all existing posts in posts.json
 - `--force`: Force update even if content is empty
-# foursa-platform
+
+## Clippings (`قصاصات`) Pipeline & Bilingual Normalization
+
+The **Clippings** (`قصاصات`) showcase turns GitHub work sessions into bilingual (English + Arabic) editorial stories anchored onto a Three.js living panoramic mural.
+
+- **Database Migrations:** Run `npm run db:migrate:stories` to apply `db/004-commit-stories.sql` through `db/007-clippings-arabic-i18n.sql` (`title_ar`, `explanation_ar`, `project_name`, `project_name_ar`).
+- **Automated Sync:** `npm run sync:stories` polls pushed repositories, reads public README context from GitHub, and uses DeepSeek (`deepseek-chat`, OpenAI fallback) to generate normalized EN + AR titles, 2-sentence editorial explanations, and human project names (`c4isr-systems` → `EMAD` / `عماد`, `dawha` → `Dawha` / `دوحة`, `feed-lab` → `Wahb Feed Lab` / `مختبر وهب`).
+- **Clippings Studio (`/admin/clippings`):** Manage Volumes, drag/auto-detect mural beacons, manually edit EN + AR copy, or run 1-click **Analyze Repo & Translate** and **Normalize All (EN+AR)** via `/api/admin/clippings/stories`.
+- **Editorial Standard:** Full writing blueprint, anti-code-leakage rules, and the canonical EN/AR reference example live in `AGENTS.md` (Section 4).

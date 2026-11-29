@@ -250,19 +250,33 @@ async function submitIngestPayload(payload, args) {
         const [row] = await tx`
           INSERT INTO commit_stories (
             session_key, repo_name, is_private, commit_shas, commit_url,
-            title, explanation, category, significance, diff_stats,
+            project_name, project_name_ar, project_tagline, project_tagline_ar,
+            title, explanation, title_ar, explanation_ar, highlights, highlights_ar,
+            category, significance, diff_stats,
             image_url, visual_prompt, scene_spec, render_mode, hero_landmark, committed_at
           ) VALUES (
             ${story.session_key}, ${story.repo_name}, ${story.is_private},
             ${story.commit_shas}, ${story.is_private ? null : story.commit_url ?? null},
-            ${story.title}, ${story.explanation}, ${story.category}, ${story.significance},
+            ${story.project_name ?? null}, ${story.project_name_ar ?? null},
+            ${story.project_tagline ?? null}, ${story.project_tagline_ar ?? null},
+            ${story.title}, ${story.explanation}, ${story.title_ar ?? null}, ${story.explanation_ar ?? null},
+            ${JSON.stringify(story.highlights || [])}::jsonb, ${JSON.stringify(story.highlights_ar || [])}::jsonb,
+            ${story.category}, ${story.significance},
             ${JSON.stringify(story.diff_stats || {})}::jsonb, ${story.image_url ?? null},
             ${story.visual_prompt}, ${story.scene_spec ? JSON.stringify(story.scene_spec) : null}::jsonb,
             ${story.render_mode || "3d"}, ${story.hero_landmark ?? null}, ${story.committed_at}::timestamptz
           )
           ON CONFLICT (session_key) DO UPDATE SET
+            project_name = COALESCE(EXCLUDED.project_name, commit_stories.project_name),
+            project_name_ar = COALESCE(EXCLUDED.project_name_ar, commit_stories.project_name_ar),
+            project_tagline = COALESCE(EXCLUDED.project_tagline, commit_stories.project_tagline),
+            project_tagline_ar = COALESCE(EXCLUDED.project_tagline_ar, commit_stories.project_tagline_ar),
             title = EXCLUDED.title,
             explanation = EXCLUDED.explanation,
+            title_ar = COALESCE(EXCLUDED.title_ar, commit_stories.title_ar),
+            explanation_ar = COALESCE(EXCLUDED.explanation_ar, commit_stories.explanation_ar),
+            highlights = CASE WHEN EXCLUDED.highlights = '[]'::jsonb THEN commit_stories.highlights ELSE EXCLUDED.highlights END,
+            highlights_ar = CASE WHEN EXCLUDED.highlights_ar = '[]'::jsonb THEN commit_stories.highlights_ar ELSE EXCLUDED.highlights_ar END,
             image_url = COALESCE(EXCLUDED.image_url, commit_stories.image_url),
             scene_spec = COALESCE(EXCLUDED.scene_spec, commit_stories.scene_spec),
             render_mode = EXCLUDED.render_mode,
@@ -532,6 +546,31 @@ function coalesceIntoSessions(commits) {
 // 3. Diff Analyst (DeepSeek preferred, OpenAI fallback — OpenAI-compatible API)
 // ============================================================================
 
+const repoReadmeCache = new Map();
+
+async function fetchRepoReadmeExcerpt(repoFullName, isPrivate) {
+  if (isPrivate) return null;
+  if (repoReadmeCache.has(repoFullName)) return repoReadmeCache.get(repoFullName);
+  try {
+    const rawHeaders = { ...getGithubHeaders(), Accept: "application/vnd.github.raw+json" };
+    const [productRes, readmeRes] = await Promise.all([
+      fetch(`${GITHUB_API}/repos/${repoFullName}/contents/PRODUCT.md`, { headers: rawHeaders }),
+      fetch(`${GITHUB_API}/repos/${repoFullName}/readme`, { headers: rawHeaders }),
+    ]);
+    const productText = productRes.ok ? (await productRes.text()).replace(/\r\n/g, "\n").trim().slice(0, 1400) : null;
+    const readmeText = readmeRes.ok ? (await readmeRes.text()).replace(/\r\n/g, "\n").trim().slice(0, 1400) : null;
+    const combined = [
+      productText ? `PRODUCT.md:\n${productText}` : null,
+      readmeText ? `README.md:\n${readmeText}` : null,
+    ].filter(Boolean).join("\n\n") || null;
+    repoReadmeCache.set(repoFullName, combined);
+    return combined;
+  } catch {
+    repoReadmeCache.set(repoFullName, null);
+    return null;
+  }
+}
+
 async function analyzeSessionWithLLM(session) {
   const apiKey = USE_DEEPSEEK
     ? process.env.DEEPSEEK_API_KEY?.trim()
@@ -542,6 +581,8 @@ async function analyzeSessionWithLLM(session) {
     );
   }
 
+  const readmeExcerpt = await fetchRepoReadmeExcerpt(session.repoFullName, session.isPrivate);
+
   const commitSummary = session.commits
     .map((c) => {
       const filesText = c.files
@@ -551,19 +592,27 @@ async function analyzeSessionWithLLM(session) {
       return `Commit ${c.sha.slice(0, 7)}: ${c.message.split("\n")[0]}\n${filesText}`;
     })
     .join("\n\n")
-    .slice(0, 8500);
+    .slice(0, 7500);
 
   const privacyRule = session.isPrivate
     ? "CRITICAL PRIVACY RULE: This repository is PRIVATE. Do NOT include the real repository name, client/company names, internal URLs, API keys, or proprietary identifiers in ANY field. Set display_repo to a generic domain label like 'Private Backend', 'Private AI Engine', or 'Private Mobile App', and describe only the engineering pattern."
-    : `Repository is public (${session.repoName}). You may set display_repo to "${session.repoName}".`;
+    : `Repository is public (${session.repoName}). You may set display_repo to "${session.repoName}". Ground the title and explanation in the real project context from the README/description.`;
 
-  const systemPrompt = `You are a warm, imaginative 3D visual storyteller turning an engineer's GitHub commits into charming miniature 3D vignettes.
-Analyze the commit session diff and return strict JSON with these exact keys:
+  const systemPrompt = `You are a bilingual (English + Arabic) editorial storyteller turning an engineer's GitHub commits into crisp, magazine-quality entries for "Clippings" (قصاصات — Build Journal).
+Analyze the repository context and commit session diff, then return strict JSON with these exact keys:
 {
   "significance": 1-5 integer (1=trivial/formatting, 2=minor tweak, 3=solid feature/fix, 4=major subsystem/refactor, 5=milestone architecture),
   "display_repo": "short repo name or redacted domain label",
-  "title": "short punchy engineering title (max 60 chars)",
-  "explanation": "2 concise sentences explaining what was built or improved and why it matters technically",
+  "project_name": "clean human English project name from PRODUCT.md/README (e.g. 'EMAD' for c4isr-systems, 'Dawha' for dawha, 'Wahb Feed Lab' for feed-lab)",
+  "project_name_ar": "اسم المشروع النظيف بالعربية (مثلاً: 'عماد'، 'دوحة'، 'مختبر وهب')",
+  "project_tagline": "1 concise English line (max 78 chars) explaining what this project itself is for a first-time visitor",
+  "project_tagline_ar": "سطر عربي واحد مختصر (بحد أقصى 82 حرفاً) يشرح للزائر لأول مرة ما هو هذا المشروع نفسه",
+  "title": "editorial English headline (6–9 words, max 58 chars): [Concrete Capability] + [How it joins or elevates the product]",
+  "highlights": ["3 short concrete English takeaways (4–8 words each) of what this update unlocks"],
+  "highlights_ar": ["3 نقاط عربية قصيرة وملموسة (3–7 كلمات) تلخّص ما يضيفه التحديث للمستخدم"],
+  "explanation": "exactly 2 cohesive English sentences (38–55 words). Sentence 1: [light tech anchor + 2–3 vivid domain nouns] + [what a user/operator can now do]. Sentence 2: [conceptual bridge/shift] + consequence connector ('so users can...') ending in a tangible payoff. ZERO raw URL paths, internal component names, or PR jargon.",
+  "title_ar": "عنوان عربي تحريري جذاب (6–9 كلمات، بحد أقصى 62 حرفاً): [الإضافة الملموسة] + [كيف تنضم أو تطور المنتج]",
+  "explanation_ar": "جملتان عربيتان مترابطتان (38–55 كلمة) بأسلوب تحريري حيّ ونشط. الجملة الأولى: [إشارة تقنية خفيفة + 2–3 مفردات ملموسة] + [ما يتيحه ذلك للمستخدم]. الجملة الثانية: [الفكرة الجوهرية] + رابط نتيجة مثل «فيصبح بإمكان...» تنتهي بفائدة واضحة في مكان واحد. بدون مسارات كود أو أسماء مكوّنات داخلية أو ترجمة حرفية جامدة.",
   "category": "one of: architecture | feature | security | performance | ui | infra | ai",
   "visual_metaphor_prompt": "vivid visual scene description for an optional illustrated blueprint depicting this change with ZERO text",
   "hero_zone": "short domain zone name in the engineer's universe (e.g. 'Backend Core', 'Simulation', 'AI & Agents', 'Web & Craft', 'Data & Storage')",
@@ -590,8 +639,22 @@ Analyze the commit session diff and return strict JSON with these exact keys:
     ]
   }
 }
-Pick 2 to 3 distinct, immediately recognizable motifs for scene_spec (first node = hero centerpiece, remaining 1-2 = playful companions) that visually evoke what the commit actually contains (e.g. paper_plane_fleet + mini_globe for live flight tracking, parchment_atlas + compass_rose for historical maps/atlas, radar_sweep + salvo_arcs for sensor/defense sim, feed_cards + equalizer_bars for feed/ranking UI, golden_arch + data_stream for API gateway/backend unification, ai_blossom for AI/ML, vault_lock for auth/security, mobile_charm for mobile, clockwork_gears for engines/pipelines) and 1 to 3 gentle flows connecting them.
+
+GOLD-STANDARD COPY REFERENCE (match this exact rhythm, clarity, and Arabic fluency for title/explanation/title_ar/explanation_ar):
+- title: "3D Defense Simulation Engine Joins the Map Workbench"
+- explanation: "A new standalone Go service simulates radar coverage, threats, and shrapnel in 3D, while the map workbench lets operators place assets and launch replays directly from the atlas. This ties tactical simulation to real geography, so scenarios can be configured on the map and their 3D outcomes inspected in one place."
+- title_ar: "محرك محاكاة دفاعية ثلاثي الأبعاد ينضم إلى مساحة عمل الخريطة"
+- explanation_ar: "أُضيفت خدمة مستقلة مكتوبة بلغة Go تحاكي تغطية الرادار والتهديدات والشظايا في بيئة 3D، مع واجهة تشغيل مبنية على الخريطة تتيح للمشغّلين نشر الأصول وإطلاق عمليات الإعادة. يربط هذا المحاكاة التكتيكية بالجغرافيا الفعلية، فيصبح بإمكان المستخدم إعداد السيناريوهات على الخريطة واستعراض نتائجها ثلاثية الأبعاد في مكان واحد."
+
+Pick 2 to 3 distinct, immediately recognizable motifs for scene_spec (first node = hero centerpiece, remaining 1-2 = playful companions) and 1 to 3 gentle flows connecting them.
 ${privacyRule}`;
+
+  const repoContextText = [
+    session.repoDescription ? `Repo Description: ${session.repoDescription}` : null,
+    readmeExcerpt ? `Repo README Excerpt:\n${readmeExcerpt}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const res = await fetch(`${TEXT_API_BASE}/chat/completions`, {
     method: "POST",
@@ -607,7 +670,7 @@ ${privacyRule}`;
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: `Language: ${session.repoLanguage || "Unknown"}\nFiles: ${session.diffStats.files} (+${session.diffStats.additions}/-${session.diffStats.deletions})\n\n${commitSummary}`,
+          content: `${repoContextText ? `${repoContextText}\n\n` : ""}Language: ${session.repoLanguage || "Unknown"}\nFiles: ${session.diffStats.files} (+${session.diffStats.additions}/-${session.diffStats.deletions})\n\n${commitSummary}`,
         },
       ],
     }),
@@ -1273,8 +1336,16 @@ async function main() {
       is_private: session.isPrivate,
       commit_shas: session.shas,
       commit_url: session.isPrivate ? null : session.commitUrl,
+      project_name: analysis.project_name || null,
+      project_name_ar: analysis.project_name_ar || null,
+      project_tagline: analysis.project_tagline || null,
+      project_tagline_ar: analysis.project_tagline_ar || null,
       title: analysis.title,
       explanation: analysis.explanation,
+      title_ar: analysis.title_ar || null,
+      explanation_ar: analysis.explanation_ar || null,
+      highlights: Array.isArray(analysis.highlights) ? analysis.highlights.slice(0, 3) : [],
+      highlights_ar: Array.isArray(analysis.highlights_ar) ? analysis.highlights_ar.slice(0, 3) : [],
       category: analysis.category || "feature",
       significance: analysis.significance,
       diff_stats: session.diffStats,

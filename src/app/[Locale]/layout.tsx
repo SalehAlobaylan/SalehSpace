@@ -20,7 +20,7 @@ export default async function LocaleLayout({
                 <div 
                     data-locale={locale} 
                     dir={isRTL ? "rtl" : "ltr"}
-                    className={`min-h-screen ${isRTL ? "font-arabic" : ""}`}
+                    className={`min-h-dvh ${isRTL ? "font-arabic" : ""}`}
                 >
                     {children}
                     <VisitorTracker />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Copy,
   Crosshair,
   Eye,
+  Languages,
   Lock,
   LogOut,
   Save,
@@ -74,6 +75,36 @@ export default function ClippingsStudio({
 
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const [editProjectEn, setEditProjectEn] = useState("");
+  const [editProjectAr, setEditProjectAr] = useState("");
+  const [editTaglineEn, setEditTaglineEn] = useState("");
+  const [editTaglineAr, setEditTaglineAr] = useState("");
+  const [editTitleEn, setEditTitleEn] = useState("");
+  const [editExplEn, setEditExplEn] = useState("");
+  const [editTitleAr, setEditTitleAr] = useState("");
+  const [editExplAr, setEditExplAr] = useState("");
+  const [editHighlightsEn, setEditHighlightsEn] = useState("");
+  const [editHighlightsAr, setEditHighlightsAr] = useState("");
+
+  const selectedStoryObj = useMemo(
+    () => stories.find((s) => s.id === selectedStoryId) ?? null,
+    [stories, selectedStoryId]
+  );
+
+  useEffect(() => {
+    if (!selectedStoryObj) return;
+    setEditProjectEn(selectedStoryObj.project_name || "");
+    setEditProjectAr(selectedStoryObj.project_name_ar || "");
+    setEditTaglineEn(selectedStoryObj.project_tagline || "");
+    setEditTaglineAr(selectedStoryObj.project_tagline_ar || "");
+    setEditTitleEn(selectedStoryObj.title || "");
+    setEditExplEn(selectedStoryObj.explanation || "");
+    setEditTitleAr(selectedStoryObj.title_ar || "");
+    setEditExplAr(selectedStoryObj.explanation_ar || "");
+    setEditHighlightsEn((selectedStoryObj.highlights || []).join("\n"));
+    setEditHighlightsAr((selectedStoryObj.highlights_ar || []).join("\n"));
+  }, [selectedStoryObj]);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const draggingStoryRef = useRef<string | null>(null);
@@ -283,6 +314,90 @@ export default function ClippingsStudio({
     setTimeout(() => setCopiedPrompt(false), 1800);
   };
 
+  const handleSaveStoryCopy = async () => {
+    if (!selectedStoryId) return;
+    setBusyMessage("Saving bilingual clipping copy...");
+    try {
+      const res = await fetch("/api/admin/clippings/stories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storyId: selectedStoryId,
+          project_name: editProjectEn || null,
+          project_name_ar: editProjectAr || null,
+          project_tagline: editTaglineEn || null,
+          project_tagline_ar: editTaglineAr || null,
+          title: editTitleEn,
+          explanation: editExplEn,
+          title_ar: editTitleAr || null,
+          explanation_ar: editExplAr || null,
+          highlights: editHighlightsEn.split("\n").map((l) => l.trim()).filter(Boolean),
+          highlights_ar: editHighlightsAr.split("\n").map((l) => l.trim()).filter(Boolean),
+        }),
+      });
+      const json = (await res.json()) as { story?: CommitStory; error?: string };
+      if (!res.ok || !json.story) throw new Error(json.error || "Save failed");
+      setStories((prev) =>
+        prev.map((s) => (s.id === json.story!.id ? json.story! : s))
+      );
+      showToast("Saved EN + AR clipping copy.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to save copy");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handleNormalizeStory = async (storyId: string) => {
+    setBusyMessage("Analyzing GitHub repo & translating to Arabic...");
+    try {
+      const res = await fetch("/api/admin/clippings/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyId }),
+      });
+      const json = (await res.json()) as {
+        story?: CommitStory;
+        provider?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.story) throw new Error(json.error || "Normalization failed");
+      setStories((prev) =>
+        prev.map((s) => (s.id === json.story!.id ? json.story! : s))
+      );
+      showToast(`Normalized EN + AR via ${json.provider || "AI"}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Normalization failed");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handleNormalizeAllStories = async () => {
+    setBusyMessage("Analyzing GitHub repos & normalizing all clippings (EN + AR)...");
+    try {
+      const res = await fetch("/api/admin/clippings/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true, onlyMissing: false }),
+      });
+      const json = (await res.json()) as {
+        stories?: CommitStory[];
+        updatedCount?: number;
+        provider?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.stories) throw new Error(json.error || "Batch normalize failed");
+      const map = new Map(json.stories.map((s) => [s.id, s]));
+      setStories((prev) => prev.map((s) => map.get(s.id) ?? s));
+      showToast(`Normalized ${json.updatedCount ?? json.stories.length} clippings (EN + AR).`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Batch normalize failed");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
   // Unauthenticated gate
   if (!authed) {
     return (
@@ -370,6 +485,16 @@ export default function ClippingsStudio({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={handleNormalizeAllStories}
+            disabled={stories.length === 0 || Boolean(busyMessage)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FFB703]/45 bg-[#0E8B85]/70 hover:border-[#FFB703] text-xs font-mono cursor-pointer disabled:opacity-50"
+          >
+            <Languages className="w-3.5 h-3.5 text-[#FFB703]" />
+            <span>Normalize All (EN+AR)</span>
+          </button>
 
           <button
             type="button"
@@ -696,6 +821,10 @@ export default function ClippingsStudio({
                         ) : (
                           <span className="text-amber-200">unplaced</span>
                         )}
+                        <span>·</span>
+                        <span className={story.title_ar ? "text-emerald-300" : "text-rose-200"}>
+                          {story.title_ar ? "AR ✓" : "AR —"}
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -703,6 +832,145 @@ export default function ClippingsStudio({
               })}
             </div>
           </div>
+
+          {/* Bilingual Content Editor (EN + AR) for Selected Clipping */}
+          {selectedStory && (
+            <div className="rounded-xl border border-[#40E0D0]/25 bg-[#075B57]/70 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-mono uppercase tracking-wider text-[#40E0D0]">
+                  Bilingual Copy (EN + AR)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleNormalizeStory(selectedStory.id)}
+                  disabled={Boolean(busyMessage)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#FFB703]/45 bg-[#0E8B85]/80 hover:border-[#FFB703] text-[11px] font-mono text-[#FDF4E3] cursor-pointer disabled:opacity-50"
+                >
+                  <Languages className="w-3 h-3 text-[#FFB703]" />
+                  <span>Analyze Repo &amp; Translate</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
+                    Project (EN)
+                  </label>
+                  <input
+                    type="text"
+                    value={editProjectEn}
+                    onChange={(e) => setEditProjectEn(e.target.value)}
+                    placeholder="e.g. EMAD"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                  />
+                </div>
+                <div dir="rtl">
+                  <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
+                    المشروع (AR)
+                  </label>
+                  <input
+                    type="text"
+                    value={editProjectAr}
+                    onChange={(e) => setEditProjectAr(e.target.value)}
+                    placeholder="مثلاً: عماد"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
+                  Project Tagline (EN)
+                </label>
+                <input
+                  type="text"
+                  value={editTaglineEn}
+                  onChange={(e) => setEditTaglineEn(e.target.value)}
+                  placeholder="1-line description of what this project is..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
+                  English Title
+                </label>
+                <input
+                  type="text"
+                  value={editTitleEn}
+                  onChange={(e) => setEditTitleEn(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
+                  English Explanation
+                </label>
+                <textarea
+                  rows={3}
+                  value={editExplEn}
+                  onChange={(e) => setEditExplEn(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
+                  Highlights (EN, 1 per line)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editHighlightsEn}
+                  onChange={(e) => setEditHighlightsEn(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                />
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-[#40E0D0]/15" dir="rtl">
+                <label className="block text-[11px] font-arabic text-[#FFB703]">
+                  نبذة المشروع (AR)
+                </label>
+                <input
+                  type="text"
+                  value={editTaglineAr}
+                  onChange={(e) => setEditTaglineAr(e.target.value)}
+                  placeholder="سطر مختصر يشرح المشروع..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[11px] font-arabic text-[#FFB703]">
+                  العنوان بالعربية
+                </label>
+                <input
+                  type="text"
+                  value={editTitleAr}
+                  onChange={(e) => setEditTitleAr(e.target.value)}
+                  placeholder="عنوان القصاصة بالعربية..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[11px] font-arabic text-[#FFB703]">
+                  الوصف بالعربية
+                </label>
+                <textarea
+                  rows={3}
+                  value={editExplAr}
+                  onChange={(e) => setEditExplAr(e.target.value)}
+                  placeholder="شرح القصاصة بالعربية..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                />
+                <label className="block text-[11px] font-arabic text-[#FFB703]">
+                  أبرز النقاط (سطر لكل نقطة)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editHighlightsAr}
+                  onChange={(e) => setEditHighlightsAr(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveStoryCopy}
+                disabled={Boolean(busyMessage)}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Bilingual Copy</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

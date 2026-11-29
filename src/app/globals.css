@@ -7,7 +7,7 @@
   --font-mono: var(--font-jetbrains-mono);
   --font-arabic: var(--font-somar);
 
-  --color-bg-main: #045C5A;
+  --color-bg-main: #0B7A75;
   --color-bg-panel: #066D6A;
   --color-bg-deep: #013837;
   --color-text-main: #F6E5C6;
@@ -16,7 +16,7 @@
 }
 
 :root {
-  --bg-main: #045C5A;
+  --bg-main: #0B7A75;
   --bg-panel: #066D6A;
   --bg-deep: #013837;
   --text-main: #F6E5C6;

@@ -19,6 +19,7 @@ const MIGRATIONS = [
   "004-commit-stories.sql",
   "005-commit-3d-scenes.sql",
   "006-clippings-volumes-beacons.sql",
+  "007-clippings-arabic-i18n.sql",
 ];
 
 async function main() {
