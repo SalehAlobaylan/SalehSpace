@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Drawer } from "@base-ui/react/drawer";
+import { Tabs } from "@base-ui/react/tabs";
 import { X } from "lucide-react";
 import TechStack from "@/components/techStack";
 import CommitStoryShowcase from "@/components/commitStoryShowcase";
@@ -121,35 +123,34 @@ export default function HomeClient({
           <Socials onGithubClick={() => setShowGithubModal(true)} />
         </div>
 
-        {/* Navigation + Language */}
+        {/* Navigation + Language (Base UI gliding Tabs.Indicator) */}
         <div
           className={`flex items-center gap-1.5 md:gap-2.5 ${
             isRTL ? "flex-row-reverse" : ""
           }`}
         >
-          <nav
-            className={`flex items-center bg-[#0E8B85]/65 border border-[#40E0D0]/25 rounded-lg p-0.5 gap-0.5 ${
-              isRTL ? "flex-row-reverse" : ""
-            }`}
+          <Tabs.Root
+            value={activeTab}
+            onValueChange={(val) => {
+              if (val === "overview" || val === "products") changeTab(val);
+            }}
           >
-            {[
-              { id: "overview" as const, label: t.nav.overview },
-              { id: "products" as const, label: t.nav.products },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => changeTab(tab.id)}
-                className={`px-2.5 md:px-3.5 py-1 md:py-1.5 text-[11px] md:text-xs font-medium transition-colors rounded-md ${
-                  activeTab === tab.id
-                    ? "text-[#054A47] bg-[#40E0D0] font-semibold cursor-default"
-                    : "text-[#FDF4E3]/90 hover:text-white cursor-pointer"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+            <Tabs.List className="relative flex items-center bg-[#0E8B85]/65 border border-[#40E0D0]/25 rounded-lg p-0.5 gap-0.5">
+              <Tabs.Indicator className="bui-tab-indicator rounded-md bg-[#40E0D0] shadow-xs" />
+              {[
+                { id: "overview" as const, label: t.nav.overview },
+                { id: "products" as const, label: t.nav.products },
+              ].map((tab) => (
+                <Tabs.Tab
+                  key={tab.id}
+                  value={tab.id}
+                  className="tactile-press relative z-10 px-2.5 md:px-3.5 py-1 md:py-1.5 text-[11px] md:text-xs font-medium rounded-md cursor-pointer text-[#FDF4E3]/90 hover:text-white data-[active]:text-[#054A47] data-[active]:font-semibold data-[active]:cursor-default"
+                >
+                  {tab.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.Root>
 
           <LanguageSwitcher />
         </div>
@@ -196,55 +197,63 @@ export default function HomeClient({
 
       </div>
 
-      {/* GITHUB POPUP LAYER (Bottom Sheet on Mobile, Floating Editorial Modal on Desktop — keeps page visible underneath) */}
-      {showGithubModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#043F3D]/55 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6 animate-in fade-in duration-200"
-          onClick={() => setShowGithubModal(false)}
-        >
-          <div
-            className="relative w-full max-w-3xl max-h-[86dvh] overflow-y-auto no-scrollbar rounded-t-2xl md:rounded-2xl border-t md:border border-[#40E0D0]/25 bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0D827C] shadow-2xl shadow-[#032E2D]/50 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-7"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setShowGithubModal(false)}
-              aria-label="Close GitHub overview"
-              className={`absolute top-4 ${
-                isRTL ? "left-4" : "right-4"
-              } p-1.5 rounded-lg text-[#FDF4E3]/65 hover:text-[#FFB703] hover:bg-[#FDF4E3]/10 transition-colors cursor-pointer`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-            {githubSection}
-          </div>
-        </div>
-      )}
+      {/* GITHUB SWIPEABLE DRAWER (Base UI: Swipe-Down Bottom Sheet on iOS/Mobile, Floating Modal on Desktop) */}
+      <Drawer.Root
+        open={showGithubModal}
+        onOpenChange={setShowGithubModal}
+        swipeDirection="down"
+      >
+        <Drawer.Portal>
+          <Drawer.Backdrop className="bui-drawer-backdrop" />
+          <Drawer.Viewport className="bui-drawer-viewport">
+            <Drawer.Popup className="bui-drawer-popup bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0D827C]">
+              <div className="flex-none flex justify-center pt-2.5 pb-1 md:hidden">
+                <span className="w-10 h-1 rounded-full bg-[#FDF4E3]/30" />
+              </div>
+              <Drawer.Close
+                aria-label="Close GitHub overview"
+                className={`tactile-press absolute top-3.5 md:top-4 ${
+                  isRTL ? "left-3.5 md:left-4" : "right-3.5 md:right-4"
+                } z-10 p-1.5 rounded-lg text-[#FDF4E3]/65 hover:text-[#FFB703] hover:bg-[#FDF4E3]/10 cursor-pointer`}
+              >
+                <X className="w-4 h-4" />
+              </Drawer.Close>
+              <Drawer.Content className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-7">
+                {githubSection}
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
 
-      {/* PRESERVED TECH STACK DRAWER (Native Bottom Sheet on Mobile, Centered Modal on Desktop) */}
-      {showTechStackModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#045C5A]/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-6 animate-in fade-in duration-200"
-          onClick={() => setShowTechStackModal(false)}
-        >
-          <div
-            className="relative w-full max-w-3xl max-h-[86dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl border-t md:border border-[#40E0D0]/25 bg-[#096E69] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setShowTechStackModal(false)}
-              aria-label="Close tech stack"
-              className={`absolute top-4 ${
-                isRTL ? "left-4" : "right-4"
-              } p-2 rounded-lg bg-[#045C5A] text-[#F6E5C6] border border-[#F6E5C6]/20 hover:border-[#FFB703] hover:text-[#FFB703] transition-colors cursor-pointer`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <TechStack />
-          </div>
-        </div>
-      )}
+      {/* TECH STACK SWIPEABLE DRAWER (Base UI: Swipe-Down Bottom Sheet on iOS/Mobile, Interruptible Modal on Desktop) */}
+      <Drawer.Root
+        open={showTechStackModal}
+        onOpenChange={setShowTechStackModal}
+        swipeDirection="down"
+      >
+        <Drawer.Portal>
+          <Drawer.Backdrop className="bui-drawer-backdrop" />
+          <Drawer.Viewport className="bui-drawer-viewport">
+            <Drawer.Popup className="bui-drawer-popup">
+              <div className="flex-none flex justify-center pt-2.5 pb-1 md:hidden">
+                <span className="w-10 h-1 rounded-full bg-[#FDF4E3]/30" />
+              </div>
+              <Drawer.Close
+                aria-label="Close tech stack"
+                className={`tactile-press absolute top-3.5 md:top-4 ${
+                  isRTL ? "left-3.5 md:left-4" : "right-3.5 md:right-4"
+                } z-10 p-2 rounded-lg bg-[#045C5A] text-[#F6E5C6] border border-[#F6E5C6]/20 hover:border-[#FFB703] hover:text-[#FFB703] cursor-pointer`}
+              >
+                <X className="w-4 h-4" />
+              </Drawer.Close>
+              <Drawer.Content className="flex-1 min-h-0 overflow-y-auto px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-8">
+                <TechStack />
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
     </main>
   );
 }

@@ -18,6 +18,7 @@
     "sync:images:regen": "node scripts/syncCommitStories.mjs --regenerate-images"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@radix-ui/react-slot": "^1.2.3",
     "@radix-ui/react-tabs": "^1.1.13",
     "class-variance-authority": "^0.7.1",

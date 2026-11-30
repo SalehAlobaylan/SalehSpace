@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { ChevronDown } from "lucide-react";
 import { useLocale } from "@/lib/localeContext";
 
 type TechItem = {
@@ -104,20 +106,84 @@ export default function TechStack() {
     return t.tech[key as keyof typeof t.tech] || "";
   };
 
+  const workedWithContent = (
+    <div className="text-center pt-1">
+      <h3 className="serif text-xl font-bold mb-4 text-[#F6E5C6]">
+        {t.techStack.workedWith}
+      </h3>
+
+      {/* Row 1: Skill Icons */}
+      <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+        {workedWithStack.map((tech) => (
+          <button
+            key={tech.i}
+            type="button"
+            onClick={() => handleTechClick(tech.alt, tech.key)}
+            className={`tactile-press hover-scale-icon cursor-pointer rounded-lg ${
+              selectedTech === tech.alt ? "ring-2 ring-[#FFB703] scale-105" : ""
+            }`}
+          >
+            {tech.textBadge ? (
+              <span className="flex h-[35px] min-w-[46px] items-center justify-center rounded-lg border border-[#F6E5C6]/15 bg-[#013837]/45 px-2 font-mono text-[10px] font-semibold tracking-wide text-[#F6E5C6]/80">
+                {tech.textBadge}
+              </span>
+            ) : (
+              <img
+                src={tech.customSrc || `https://skillicons.dev/icons?i=${tech.i}`}
+                height="35"
+                className="h-[35px]"
+                alt={tech.alt}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Row 2: Shields */}
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {shieldStack.map((shield) => (
+          <button
+            key={shield.alt}
+            type="button"
+            onClick={() => handleTechClick(shield.alt, shield.key)}
+            className={`tactile-press cursor-pointer rounded ${
+              selectedTech === shield.alt ? "ring-2 ring-[#FFB703]" : ""
+            }`}
+          >
+            <img src={shield.src} alt={shield.alt} />
+          </button>
+        ))}
+      </div>
+
+      {/* Description Display for Worked With Stack */}
+      {selectedTech && (workedWithStack.some(t => t.alt === selectedTech) || shieldStack.some(t => t.alt === selectedTech)) && (
+        <div
+          key={selectedTech}
+          className={`mt-4 p-3 bg-[#F6E5C6]/8 rounded-lg border border-[#F6E5C6]/15 motion-hud-in origin-top ${isRTL ? "text-right" : "text-left"}`}
+        >
+          <p className="text-sm text-[#F6E5C6]/85">
+            <span className="font-semibold text-[#FFB703]">{selectedTech}:</span> {getDescription(selectedKey)}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="py-6 border-t border-[#F6E5C6]/10 max-w-2xl mx-auto w-full space-y-8">
+    <div className="py-4 md:py-6 border-t border-[#F6E5C6]/10 max-w-2xl mx-auto w-full space-y-6">
       {/* Stacked in these (Always Visible) */}
       <div className="text-center relative">
         <h3 className="serif text-xl font-bold mb-4 text-[#F6E5C6]">
-          {t.techStack.stackedIn} <span className="text-[9px] font-normal text-[#F6E5C6]/25 italic mx-1">{t.techStack.clickToShow}</span>
+          {t.techStack.stackedIn} <span className="text-[10px] font-normal text-[#F6E5C6]/45 italic mx-1">{t.techStack.clickToShow}</span>
         </h3>
-        <div className="flex flex-wrap justify-center gap-1 md:gap-2">
+        <div className="flex flex-wrap justify-center gap-1.5 md:gap-2">
           {mainStack.map((tech) => (
             <button
               key={tech.i}
+              type="button"
               onClick={() => handleTechClick(tech.alt, tech.key)}
-              className={`hover:scale-110 transition-all cursor-pointer rounded-lg ${
-                selectedTech === tech.alt ? "ring-2 ring-[#FFB703] scale-110" : ""
+              className={`tactile-press hover-scale-icon cursor-pointer rounded-lg ${
+                selectedTech === tech.alt ? "ring-2 ring-[#FFB703] scale-105" : ""
               }`}
             >
               <img
@@ -132,84 +198,34 @@ export default function TechStack() {
         
         {/* Description Display for Main Stack */}
         {selectedTech && mainStack.some(t => t.alt === selectedTech) && (
-          <div className={`mt-4 p-3 bg-[#F6E5C6]/5 rounded-lg border border-[#F6E5C6]/10 animate-in fade-in duration-200 ${isRTL ? "text-right" : "text-left"}`}>
-            <p className="text-sm text-[#F6E5C6]/80">
+          <div
+            key={selectedTech}
+            className={`mt-4 p-3 bg-[#F6E5C6]/8 rounded-lg border border-[#F6E5C6]/15 motion-hud-in origin-top ${isRTL ? "text-right" : "text-left"}`}
+          >
+            <p className="text-sm text-[#F6E5C6]/85">
               <span className="font-semibold text-[#FFB703]">{selectedTech}:</span> {getDescription(selectedKey)}
             </p>
           </div>
         )}
       </div>
 
-      {/* Mobile Toggle Button */}
-      <div className="text-center md:hidden">
-        <button
-          onClick={() => setShowWorkedWith(!showWorkedWith)}
-          className="text-xs text-[#FFB703] border border-[#FFB703]/30 px-4 py-2 rounded-full hover:bg-[#FFB703] hover:text-[#045C5A] transition-colors"
-        >
-          {showWorkedWith ? t.techStack.showLess : t.techStack.viewWorkedWith}
-        </button>
-      </div>
-
-      {/* And worked with these (Hidden on mobile by default) */}
-      <div
-        className={`text-center ${
-          showWorkedWith ? "block" : "hidden"
-        } md:block`}
-      >
-        <h3 className="serif text-xl font-bold mb-4 text-[#F6E5C6]">
-          {t.techStack.workedWith}
-        </h3>
-
-        {/* Row 1: Skill Icons */}
-        <div className="flex flex-wrap justify-center gap-1 md:gap-1.5 mb-4">
-          {workedWithStack.map((tech) => (
-            <button
-              key={tech.i}
-              onClick={() => handleTechClick(tech.alt, tech.key)}
-              className={`hover:scale-110 transition-all cursor-pointer rounded-lg ${
-                selectedTech === tech.alt ? "ring-2 ring-[#FFB703] scale-110" : ""
-              }`}
-            >
-              {tech.textBadge ? (
-                <span className="flex h-[35px] min-w-[46px] items-center justify-center rounded-lg border border-[#F6E5C6]/15 bg-[#013837]/45 px-2 font-mono text-[10px] font-semibold tracking-wide text-[#F6E5C6]/80">
-                  {tech.textBadge}
-                </span>
-              ) : (
-                <img
-                  src={tech.customSrc || `https://skillicons.dev/icons?i=${tech.i}`}
-                  height="35"
-                  className="h-[35px]"
-                  alt={tech.alt}
-                />
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Row 2: Shields */}
-        <div className="flex flex-wrap justify-center gap-1 md:gap-1.5">
-          {shieldStack.map((shield) => (
-            <button
-              key={shield.alt}
-              onClick={() => handleTechClick(shield.alt, shield.key)}
-              className={`hover:opacity-80 transition-all cursor-pointer rounded ${
-                selectedTech === shield.alt ? "ring-2 ring-[#FFB703]" : ""
-              }`}
-            >
-              <img src={shield.src} alt={shield.alt} />
-            </button>
-          ))}
-        </div>
-
-        {/* Description Display for Worked With Stack */}
-        {selectedTech && (workedWithStack.some(t => t.alt === selectedTech) || shieldStack.some(t => t.alt === selectedTech)) && (
-          <div className={`mt-4 p-3 bg-[#F6E5C6]/5 rounded-lg border border-[#F6E5C6]/10 animate-in fade-in duration-200 ${isRTL ? "text-right" : "text-left"}`}>
-            <p className="text-sm text-[#F6E5C6]/80">
-              <span className="font-semibold text-[#FFB703]">{selectedTech}:</span> {getDescription(selectedKey)}
-            </p>
+      {/* Mobile Base UI Collapsible for Worked With */}
+      <div className="md:hidden">
+        <Collapsible.Root open={showWorkedWith} onOpenChange={setShowWorkedWith}>
+          <div className="text-center">
+            <Collapsible.Trigger className="tactile-press inline-flex items-center gap-1.5 text-xs text-[#FFB703] border border-[#FFB703]/35 bg-[#075B57]/60 px-4 py-2 rounded-full cursor-pointer">
+              <span>{showWorkedWith ? t.techStack.showLess : t.techStack.viewWorkedWith}</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showWorkedWith ? "rotate-180" : ""}`} />
+            </Collapsible.Trigger>
           </div>
-        )}
+          <Collapsible.Panel className="bui-collapsible-panel">
+            <div className="pt-4">{workedWithContent}</div>
+          </Collapsible.Panel>
+        </Collapsible.Root>
       </div>
+
+      {/* Desktop Always Visible Worked With */}
+      <div className="hidden md:block">{workedWithContent}</div>
     </div>
   );
 }

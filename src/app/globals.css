@@ -174,3 +174,242 @@ body {
     text-align: left;
 }
 
+/* =========================================================================
+   MOTION SYSTEM — Base UI Transitions + GPU-Composited Editorial Tokens
+   ========================================================================= */
+:root {
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-smooth: cubic-bezier(0.45, 0, 0.25, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Tactile thumb press (works cleanly on iOS touch & desktop click) */
+.tactile-press {
+  transition: transform 140ms var(--ease-press),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease;
+}
+.tactile-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+  .hover-scale-icon:hover {
+    transform: scale(1.08);
+  }
+}
+
+/* Base UI: Gliding Tabs.Indicator pill */
+.bui-tab-indicator {
+  position: absolute;
+  top: var(--active-tab-top, 2px);
+  left: 0;
+  height: var(--active-tab-height, calc(100% - 4px));
+  width: var(--active-tab-width, 0px);
+  transform: translate3d(var(--active-tab-left, 0px), 0, 0);
+  transition: transform 240ms var(--ease-out-expo),
+    width 240ms var(--ease-out-expo),
+    opacity 180ms ease;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+/* Base UI: Swipeable Tech Stack Drawer (mobile bottom sheet) & Modal (desktop) */
+.bui-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(4, 71, 69, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 280ms var(--ease-out-expo);
+}
+.bui-drawer-backdrop[data-starting-style],
+.bui-drawer-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.bui-drawer-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.bui-drawer-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  pointer-events: none;
+}
+
+.bui-drawer-popup {
+  pointer-events: auto;
+  position: relative;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.25rem 1.25rem 0 0;
+  border-top: 1px solid rgba(64, 224, 208, 0.3);
+  background: #096e69;
+  color: #fdf4e3;
+  box-shadow: 0 -20px 60px rgba(3, 42, 40, 0.45);
+  transform: translate3d(0, var(--drawer-swipe-movement-y, 0px), 0);
+  opacity: 1;
+  transition: transform calc(340ms * var(--drawer-swipe-strength, 1)) var(--ease-out-expo),
+    opacity 240ms var(--ease-out-expo);
+  touch-action: pan-y;
+}
+.bui-drawer-popup[data-starting-style],
+.bui-drawer-popup[data-ending-style] {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0.92;
+}
+.bui-drawer-popup[data-swiping] {
+  transition: none;
+  user-select: none;
+}
+
+@media (min-width: 768px) {
+  .bui-drawer-viewport {
+    align-items: center;
+    padding: 1.5rem;
+  }
+  .bui-drawer-popup {
+    border-radius: 1rem;
+    border: 1px solid rgba(64, 224, 208, 0.28);
+    box-shadow: 0 24px 70px rgba(3, 42, 40, 0.5);
+    transform: translate3d(0, var(--drawer-swipe-movement-y, 0px), 0) scale(1);
+  }
+  .bui-drawer-popup[data-starting-style],
+  .bui-drawer-popup[data-ending-style] {
+    transform: translate3d(0, 12px, 0) scale(0.95);
+    opacity: 0;
+  }
+}
+
+/* Base UI: Smooth Collapsible height reveal */
+.bui-collapsible-panel {
+  overflow: hidden;
+  height: var(--collapsible-panel-height);
+  opacity: 1;
+  transition: height 280ms var(--ease-out-expo), opacity 220ms var(--ease-out-expo);
+}
+.bui-collapsible-panel[data-starting-style],
+.bui-collapsible-panel[data-ending-style] {
+  height: 0;
+  opacity: 0;
+}
+
+/* Editorial First-Load & Directional Chapter Transitions */
+@keyframes stageSettleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes chapterSlideForward {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes chapterSlideBackward {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes chapterFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes hudBloomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.motion-stage-in {
+  animation: stageSettleIn 380ms var(--ease-out-expo) both;
+}
+
+.motion-chapter-forward {
+  animation: chapterSlideForward 260ms var(--ease-out-expo) both;
+}
+
+.motion-chapter-backward {
+  animation: chapterSlideBackward 260ms var(--ease-out-expo) both;
+}
+
+.motion-chapter-overview {
+  animation: chapterFadeUp 260ms var(--ease-out-expo) both;
+}
+
+.motion-stagger-item {
+  animation: chapterFadeUp 280ms var(--ease-out-expo) both;
+}
+
+.motion-hud-in {
+  animation: hudBloomIn 180ms var(--ease-out-expo) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bui-tab-indicator,
+  .bui-drawer-backdrop,
+  .bui-drawer-popup,
+  .bui-collapsible-panel,
+  .tactile-press {
+    transition-duration: 1ms !important;
+  }
+  .motion-stage-in,
+  .motion-chapter-forward,
+  .motion-chapter-backward,
+  .motion-chapter-overview,
+  .motion-stagger-item,
+  .motion-hud-in {
+    animation: none !important;
+  }
+}
+

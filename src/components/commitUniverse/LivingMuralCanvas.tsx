@@ -720,13 +720,13 @@ export default function LivingMuralCanvas({
           <div className="pointer-events-none absolute inset-1 md:inset-1.5 rounded-xl bg-[#0E8B85]/40 animate-pulse" />
         )}
 
-        {/* OVERVIEW OFF-SCREEN EDGE PEEK INDICATORS (auto-hide when edge reached) */}
+        {/* OVERVIEW OFF-SCREEN EDGE PEEK INDICATORS (origin-aware bloom, auto-hide when edge reached) */}
         {!focusedStoryId && panHud.canPan && panHud.offLeft > 0 && (
           <button
             type="button"
             onClick={() => panControlRef.current?.nudge(-1)}
             aria-label="Pan left to see more clippings"
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-0.5 pl-1.5 pr-2 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/35 text-[#FDF4E3] text-[11px] font-mono shadow-md hover:border-[#40E0D0] active:scale-95 transition cursor-pointer"
+            className="tactile-press motion-hud-in origin-left absolute left-2.5 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-0.5 pl-1.5 pr-2 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/35 text-[#FDF4E3] text-[11px] font-mono shadow-md hover:border-[#40E0D0] cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5 text-[#40E0D0]" />
             <span>{panHud.offLeft}</span>
@@ -738,7 +738,7 @@ export default function LivingMuralCanvas({
             type="button"
             onClick={() => panControlRef.current?.nudge(1)}
             aria-label="Pan right to see more clippings"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-0.5 pl-2 pr-1.5 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/35 text-[#FDF4E3] text-[11px] font-mono shadow-md hover:border-[#40E0D0] active:scale-95 transition cursor-pointer"
+            className="tactile-press motion-hud-in origin-right absolute right-2.5 top-1/2 -translate-y-1/2 z-20 inline-flex items-center gap-0.5 pl-2 pr-1.5 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/35 text-[#FDF4E3] text-[11px] font-mono shadow-md hover:border-[#40E0D0] cursor-pointer"
           >
             <span>{panHud.offRight}</span>
             <ChevronRight className="w-3.5 h-3.5 text-[#40E0D0]" />
@@ -781,9 +781,9 @@ export default function LivingMuralCanvas({
             <button
               type="button"
               onClick={() => onSelectStory(null)}
-              className={`absolute top-3 ${
-                isRTL ? "right-3 flex-row-reverse" : "left-3"
-              } z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/30 text-[11px] font-mono text-[#FDF4E3] hover:border-[#40E0D0] active:scale-95 transition cursor-pointer`}
+              className={`tactile-press motion-hud-in absolute top-3 ${
+                isRTL ? "right-3 flex-row-reverse origin-top-right" : "left-3 origin-top-left"
+              } z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#075B57]/82 backdrop-blur-md border border-[#FDF4E3]/30 text-[11px] font-mono text-[#FDF4E3] hover:border-[#40E0D0] cursor-pointer`}
             >
               <ArrowLeft className={`w-3 h-3 text-[#40E0D0] ${isRTL ? "rotate-180" : ""}`} />
               <span>{locale === "ar" ? "الكل" : "Overview"}</span>
@@ -795,7 +795,7 @@ export default function LivingMuralCanvas({
                   type="button"
                   onClick={() => onStepStory(isRTL ? 1 : -1)}
                   aria-label="Previous clipping"
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-[#075B57]/70 backdrop-blur-md border border-[#FDF4E3]/25 text-[#FDF4E3]/90 hover:border-[#40E0D0] hover:text-[#40E0D0] active:scale-95 transition cursor-pointer"
+                  className="tactile-press motion-hud-in origin-left absolute left-2.5 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-[#075B57]/70 backdrop-blur-md border border-[#FDF4E3]/25 text-[#FDF4E3]/90 hover:border-[#40E0D0] hover:text-[#40E0D0] cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -803,7 +803,7 @@ export default function LivingMuralCanvas({
                   type="button"
                   onClick={() => onStepStory(isRTL ? -1 : 1)}
                   aria-label="Next clipping"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-[#075B57]/70 backdrop-blur-md border border-[#FDF4E3]/25 text-[#FDF4E3]/90 hover:border-[#40E0D0] hover:text-[#40E0D0] active:scale-95 transition cursor-pointer"
+                  className="tactile-press motion-hud-in origin-right absolute right-2.5 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-[#075B57]/70 backdrop-blur-md border border-[#FDF4E3]/25 text-[#FDF4E3]/90 hover:border-[#40E0D0] hover:text-[#40E0D0] cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -815,7 +815,7 @@ export default function LivingMuralCanvas({
         {/* Quiet Hover-Only Title Pill on Desktop Overview */}
         {hoverPill && !focusedStoryId && (
           <div
-            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[130%] px-3 py-1.5 rounded-lg bg-[#096E69]/92 backdrop-blur-md border border-[#FDF4E3]/35 shadow-sm max-w-[260px]"
+            className="pointer-events-none motion-hud-in origin-bottom absolute z-20 -translate-x-1/2 -translate-y-[130%] px-3 py-1.5 rounded-lg bg-[#096E69]/92 backdrop-blur-md border border-[#FDF4E3]/35 shadow-sm max-w-[260px]"
             style={{ left: hoverPill.x, top: hoverPill.y }}
           >
             <div className="text-xs font-medium text-[#FDF4E3] truncate">

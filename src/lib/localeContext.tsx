@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, ReactNode } from "react";
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Translation, getTranslation } from "./translations";
 import { Locale } from "./i18n";
 
@@ -25,9 +26,11 @@ export function LocaleProvider({
   const dir = isRTL ? "rtl" : "ltr";
 
   return (
-    <LocaleContext.Provider value={{ locale, t, isRTL, dir }}>
-      {children}
-    </LocaleContext.Provider>
+    <DirectionProvider direction={dir}>
+      <LocaleContext.Provider value={{ locale, t, isRTL, dir }}>
+        {children}
+      </LocaleContext.Provider>
+    </DirectionProvider>
   );
 }
 

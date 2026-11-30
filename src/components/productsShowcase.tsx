@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import * as THREE from "three";
 import { useLocale } from "@/lib/localeContext";
 import StarField from "@/components/starField";
@@ -796,20 +797,28 @@ export default function ProductsShowcase({ scrollContainerId = "main-scroll" }: 
       )}
 
       <div className="ps-switcher-wrap">
-        <div className="ps-switcher">
-          <button
-            className={`ps-pill ${product === "wahb" ? "active" : ""}`}
-            onClick={() => setProduct("wahb")}
-          >
-            {ps.pillWahb}
-          </button>
-          <button
-            className={`ps-pill ${product === "silah" ? "active" : ""}`}
-            onClick={() => setProduct("silah")}
-          >
-            {ps.pillSilah}
-          </button>
-        </div>
+        <BaseTabs.Root
+          value={product}
+          onValueChange={(val) => {
+            if (val === "wahb" || val === "silah") setProduct(val);
+          }}
+        >
+          <BaseTabs.List className="ps-switcher relative">
+            <BaseTabs.Indicator className="bui-tab-indicator rounded-full bg-[#FFB703] shadow-xs" />
+            <BaseTabs.Tab
+              value="wahb"
+              className="ps-pill tactile-press relative z-10 data-[active]:text-[#013837] data-[active]:font-semibold"
+            >
+              {ps.pillWahb}
+            </BaseTabs.Tab>
+            <BaseTabs.Tab
+              value="silah"
+              className="ps-pill tactile-press relative z-10 data-[active]:text-[#013837] data-[active]:font-semibold"
+            >
+              {ps.pillSilah}
+            </BaseTabs.Tab>
+          </BaseTabs.List>
+        </BaseTabs.Root>
       </div>
 
       {product === "wahb" && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Tabs } from "@base-ui/react/tabs";
 import {
   ChevronLeft,
   ChevronRight,
@@ -61,6 +62,7 @@ export default function CommitStoryShowcase({
   const hasStories = data.stories.length > 0;
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(data.hero?.id ?? null);
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
+  const [stepDir, setStepDir] = useState<-1 | 0 | 1>(0);
   const [hoveredRepo, setHoveredRepo] = useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -124,6 +126,16 @@ export default function CommitStoryShowcase({
 
   const selectChapter = (id: string | null) => {
     setHasInteracted(true);
+    if (id === null) {
+      setStepDir(0);
+    } else {
+      const nextIdx = data.stories.findIndex((s) => s.id === id);
+      if (focusedIndex >= 0 && nextIdx >= 0 && nextIdx !== focusedIndex) {
+        setStepDir(nextIdx > focusedIndex ? 1 : -1);
+      } else {
+        setStepDir(1);
+      }
+    }
     setFocusedStoryId(id);
   };
 
@@ -131,6 +143,7 @@ export default function CommitStoryShowcase({
   const stepChapter = (dir: -1 | 1) => {
     if (!hasStories) return;
     setHasInteracted(true);
+    setStepDir(dir);
     if (focusedIndex === -1) {
       setFocusedStoryId(
         dir === 1 ? data.stories[0].id : data.stories[data.stories.length - 1].id
@@ -139,6 +152,7 @@ export default function CommitStoryShowcase({
     }
     const next = focusedIndex + dir;
     if (next < 0 || next >= data.stories.length) {
+      setStepDir(0);
       setFocusedStoryId(null);
     } else {
       setFocusedStoryId(data.stories[next].id);
@@ -222,7 +236,16 @@ export default function CommitStoryShowcase({
           }`}
         >
           {focusedStory ? (
-            <div className="space-y-4 animate-in fade-in duration-300">
+            <div
+              key={focusedStory.id}
+              className={`space-y-4 ${
+                stepDir === 0
+                  ? "motion-chapter-overview"
+                  : (stepDir === 1) !== isRTL
+                    ? "motion-chapter-forward"
+                    : "motion-chapter-backward"
+              }`}
+            >
               {/* Prominent Project Identity Block */}
               <div className="border-b border-[#FDF4E3]/15 pb-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-3">
@@ -297,7 +320,8 @@ export default function CommitStoryShowcase({
                   ).map((item, idx) => (
                     <li
                       key={idx}
-                      className={`flex items-start gap-2.5 text-xs sm:text-[13px] text-[#FDF4E3]/90 leading-snug ${
+                      style={{ animationDelay: `${60 + idx * 35}ms` }}
+                      className={`motion-stagger-item flex items-start gap-2.5 text-xs sm:text-[13px] text-[#FDF4E3]/90 leading-snug ${
                         isRTL ? "font-arabic" : ""
                       }`}
                     >
@@ -309,8 +333,8 @@ export default function CommitStoryShowcase({
               )}
             </div>
           ) : (
-            <div className="space-y-3.5 lg:space-y-4 animate-in fade-in duration-300">
-              {/* Eyebrow + Localized Editorial Issue Switcher */}
+            <div key="overview" className="space-y-3.5 lg:space-y-4 motion-chapter-overview">
+              {/* Eyebrow + Base UI Gliding Editorial Issue Switcher */}
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 text-[10px] lg:text-[11px] text-[#FFB703] ${
@@ -324,31 +348,32 @@ export default function CommitStoryShowcase({
                 </span>
 
                 {data.heroes.length > 1 && (
-                  <div className="inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5">
-                    {data.heroes.slice(0, 4).map((vol) => {
-                      const isCur = activeHero?.id === vol.id;
-                      return (
-                        <button
+                  <Tabs.Root
+                    value={activeHero?.id ?? data.heroes[0]?.id}
+                    onValueChange={(val) => {
+                      if (typeof val === "string") {
+                        setHasInteracted(true);
+                        setSelectedHeroId(val);
+                        setStepDir(0);
+                        setFocusedStoryId(null);
+                      }
+                    }}
+                  >
+                    <Tabs.List className="relative inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5">
+                      <Tabs.Indicator className="bui-tab-indicator rounded-full bg-[#40E0D0] shadow-xs" />
+                      {data.heroes.slice(0, 4).map((vol) => (
+                        <Tabs.Tab
                           key={vol.id}
-                          type="button"
-                          onClick={() => {
-                            setHasInteracted(true);
-                            setSelectedHeroId(vol.id);
-                            setFocusedStoryId(null);
-                          }}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] transition-colors cursor-pointer ${
+                          value={vol.id}
+                          className={`tactile-press relative z-10 px-2.5 py-0.5 rounded-full text-[10px] cursor-pointer text-[#FDF4E3]/70 hover:text-[#FDF4E3] data-[active]:text-[#054A47] data-[active]:font-semibold ${
                             isRTL ? "font-arabic" : "font-mono"
-                          } ${
-                            isCur
-                              ? "bg-[#40E0D0] text-[#054A47] font-semibold"
-                              : "text-[#FDF4E3]/70 hover:text-[#FDF4E3]"
                           }`}
                         >
                           {formatVolumeLabel(vol.volume_label, vol.version, locale)}
-                        </button>
-                      );
-                    })}
-                  </div>
+                        </Tabs.Tab>
+                      ))}
+                    </Tabs.List>
+                  </Tabs.Root>
                 )}
               </div>
 
@@ -430,8 +455,8 @@ export default function CommitStoryShowcase({
           )}
         </div>
 
-        {/* Visual Stage — True 50% Mobile Canvas (h-[50dvh]), Right Stage on Desktop (lg+) */}
-        <div className="order-first lg:order-none flex-none w-full h-[50dvh] min-h-[285px] max-h-[455px] lg:h-full lg:max-h-none lg:flex-1 lg:min-h-[260px] relative">
+        {/* Visual Stage — Balanced Half-Screen Mobile Canvas with Quiet Settle-In */}
+        <div className="motion-stage-in order-first lg:order-none flex-none w-full h-[50dvh] min-h-[285px] max-h-[455px] lg:h-full lg:max-h-none lg:flex-1 lg:min-h-[260px] relative">
           {fallbackHeroUrl ? (
             <LivingMuralCanvas
               muralUrl={fallbackHeroUrl}
