@@ -95,14 +95,10 @@ export default function GithubCardClient({
       {/* EDITORIAL IDENTITY HEADER */}
       <div
         className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#FDF4E3]/15 ${
-          isRTL ? "sm:flex-row-reverse pl-8" : "pr-8"
+          isRTL ? "pl-8" : "pr-8"
         }`}
       >
-        <div
-          className={`flex items-center gap-4 min-w-0 ${
-            isRTL ? "flex-row-reverse" : ""
-          }`}
-        >
+        <div className="flex items-center gap-4 min-w-0">
           <Image
             src={user.avatar_url}
             alt={`${user.login} avatar`}
@@ -111,11 +107,7 @@ export default function GithubCardClient({
             className="w-14 h-14 sm:w-16 sm:h-16 rounded-full ring-2 ring-[#40E0D0]/30 shrink-0 object-cover"
           />
           <div className="min-w-0 space-y-1">
-            <div
-              className={`flex items-baseline gap-2.5 flex-wrap ${
-                isRTL ? "flex-row-reverse" : ""
-              }`}
-            >
+            <div className="flex items-baseline gap-2.5 flex-wrap">
               <h2
                 className={`text-xl sm:text-2xl md:text-3xl font-bold text-[#FDF4E3] leading-tight ${
                   isRTL ? "font-arabic" : "serif"
@@ -133,7 +125,7 @@ export default function GithubCardClient({
 
             <div
               className={`flex items-center gap-2.5 text-xs sm:text-[13px] text-[#FDF4E3]/70 ${
-                isRTL ? "flex-row-reverse font-arabic" : "font-mono"
+                isRTL ? "font-arabic" : "font-mono"
               }`}
             >
               <span>
@@ -152,7 +144,7 @@ export default function GithubCardClient({
           target="_blank"
           rel="noreferrer"
           className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#40E0D0] text-[#054A47] hover:bg-[#5ce8da] text-xs sm:text-sm font-semibold transition-colors shrink-0 self-start sm:self-center ${
-            isRTL ? "flex-row-reverse font-arabic" : ""
+            isRTL ? "font-arabic" : ""
           }`}
         >
           <span>{gh.viewOnGithub}</span>
@@ -165,11 +157,7 @@ export default function GithubCardClient({
         <div className="space-y-5">
           {contributions && contributions.weeks.length > 0 && (
             <div className="space-y-3">
-              <div
-                className={`flex items-baseline justify-between gap-3 flex-wrap ${
-                  isRTL ? "flex-row-reverse" : ""
-                }`}
-              >
+              <div className="flex items-baseline justify-between gap-3 flex-wrap">
                 <span
                   className={`text-xs text-[#FDF4E3]/65 ${
                     isRTL
@@ -213,10 +201,8 @@ export default function GithubCardClient({
               </div>
 
               <div
-                className={`flex items-center gap-1.5 text-[10px] text-[#FDF4E3]/50 ${
-                  isRTL
-                    ? "flex-row-reverse justify-start font-arabic"
-                    : "justify-end font-mono"
+                className={`flex items-center justify-end gap-1.5 text-[10px] text-[#FDF4E3]/50 ${
+                  isRTL ? "font-arabic" : "font-mono"
                 }`}
               >
                 <span>{gh.less}</span>
@@ -247,11 +233,7 @@ export default function GithubCardClient({
                 ))}
               </div>
 
-              <div
-                className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#FDF4E3]/75 ${
-                  isRTL ? "flex-row-reverse" : ""
-                }`}
-              >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#FDF4E3]/75">
                 {languages.map((lang, idx) => (
                   <span
                     key={lang.name}
@@ -274,11 +256,7 @@ export default function GithubCardClient({
       {/* ACTIVE REPOSITORIES — BORDERLESS HAIRLINE LIST */}
       {repos.length > 0 && (
         <div className="space-y-3">
-          <div
-            className={`flex items-center justify-between ${
-              isRTL ? "flex-row-reverse" : ""
-            }`}
-          >
+          <div className="flex items-center justify-between">
             <h3
               className={`text-xs text-[#FDF4E3]/65 ${
                 isRTL
@@ -308,16 +286,10 @@ export default function GithubCardClient({
                   href={repo.html_url}
                   target="_blank"
                   rel="noreferrer"
-                  className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6 py-3 -mx-3 px-3 rounded-xl hover:bg-[#FDF4E3]/[0.04] transition-colors ${
-                    isRTL ? "sm:flex-row-reverse" : ""
-                  }`}
+                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6 py-3 -mx-3 px-3 rounded-xl hover:bg-[#FDF4E3]/[0.04] transition-colors"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div
-                      className={`flex items-center gap-2 flex-wrap ${
-                        isRTL ? "flex-row-reverse" : ""
-                      }`}
-                    >
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`text-sm sm:text-base font-semibold text-[#FDF4E3] group-hover:text-[#FFB703] transition-colors ${
                           isRTL ? "font-arabic" : ""
@@ -346,11 +318,7 @@ export default function GithubCardClient({
                     )}
                   </div>
 
-                  <div
-                    className={`flex items-center gap-3.5 text-xs text-[#FDF4E3]/60 shrink-0 ${
-                      isRTL ? "flex-row-reverse" : ""
-                    }`}
-                  >
+                  <div className="flex items-center gap-3.5 text-xs text-[#FDF4E3]/60 shrink-0">
                     {repo.language && (
                       <span className="inline-flex items-center gap-1.5 font-mono">
                         <span

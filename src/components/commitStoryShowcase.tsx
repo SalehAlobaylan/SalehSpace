@@ -212,12 +212,8 @@ export default function CommitStoryShowcase({
   return (
     <div className="w-full h-full flex flex-col overflow-x-clip">
       {/* CENTER STAGE: Half-Screen Art-First Flow on Mobile (<lg), Editorial Split on Desktop (lg+) */}
-      <div
-        className={`flex-1 min-h-0 flex flex-col lg:flex-row items-stretch px-3 md:px-10 pt-2 lg:pt-0 gap-2.5 lg:gap-8 ${
-          isRTL ? "lg:flex-row-reverse" : ""
-        }`}
-      >
-        {/* Editorial Column — Swipeable Story Card Below Mural on Mobile, Left on Desktop */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch px-3 md:px-10 pt-2 lg:pt-0 gap-2.5 lg:gap-8">
+        {/* Editorial Column — Swipeable Story Card Below Mural on Mobile, Start Side on Desktop */}
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
@@ -229,16 +225,8 @@ export default function CommitStoryShowcase({
             <div className="space-y-4 animate-in fade-in duration-300">
               {/* Prominent Project Identity Block */}
               <div className="border-b border-[#FDF4E3]/15 pb-3 space-y-1.5">
-                <div
-                  className={`flex items-center justify-between gap-3 ${
-                    isRTL ? "flex-row-reverse" : ""
-                  }`}
-                >
-                  <div
-                    className={`inline-flex items-center gap-2 ${
-                      isRTL ? "flex-row-reverse" : ""
-                    }`}
-                  >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         CATEGORY_DOT[focusedStory.category] || "bg-[#FFB703]"
@@ -310,7 +298,7 @@ export default function CommitStoryShowcase({
                     <li
                       key={idx}
                       className={`flex items-start gap-2.5 text-xs sm:text-[13px] text-[#FDF4E3]/90 leading-snug ${
-                        isRTL ? "flex-row-reverse font-arabic" : ""
+                        isRTL ? "font-arabic" : ""
                       }`}
                     >
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#40E0D0] shrink-0" />
@@ -323,15 +311,11 @@ export default function CommitStoryShowcase({
           ) : (
             <div className="space-y-3.5 lg:space-y-4 animate-in fade-in duration-300">
               {/* Eyebrow + Localized Editorial Issue Switcher */}
-              <div
-                className={`flex items-center justify-between gap-2 ${
-                  isRTL ? "flex-row-reverse" : ""
-                }`}
-              >
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 text-[10px] lg:text-[11px] text-[#FFB703] ${
                     isRTL
-                      ? "flex-row-reverse font-arabic text-xs"
+                      ? "font-arabic text-xs"
                       : "uppercase tracking-[0.2em] font-mono"
                   }`}
                 >
@@ -340,11 +324,7 @@ export default function CommitStoryShowcase({
                 </span>
 
                 {data.heroes.length > 1 && (
-                  <div
-                    className={`inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5 ${
-                      isRTL ? "flex-row-reverse" : ""
-                    }`}
-                  >
+                  <div className="inline-flex items-center gap-1 rounded-full bg-[#096B67]/80 border border-[#40E0D0]/20 p-0.5">
                     {data.heroes.slice(0, 4).map((vol) => {
                       const isCur = activeHero?.id === vol.id;
                       return (
@@ -394,11 +374,7 @@ export default function CommitStoryShowcase({
               {/* Minimal Project Links + Quiet Count */}
               {hasStories && (
                 <div className="space-y-2.5 pt-1">
-                  <div
-                    className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 ${
-                      isRTL ? "flex-row-reverse" : ""
-                    }`}
-                  >
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                     {repoGroups.slice(0, 5).map(([repo, group]) => (
                       <button
                         key={repo}
@@ -407,7 +383,7 @@ export default function CommitStoryShowcase({
                         onMouseEnter={() => setHoveredRepo(repo)}
                         onMouseLeave={() => setHoveredRepo(null)}
                         className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#FDF4E3]/90 hover:text-[#FFB703] transition-colors cursor-pointer ${
-                          isRTL ? "flex-row-reverse font-arabic" : ""
+                          isRTL ? "font-arabic" : ""
                         }`}
                       >
                         <span
@@ -434,7 +410,7 @@ export default function CommitStoryShowcase({
               {!hasInteracted && hasStories && (
                 <p
                   className={`pt-0.5 text-[11px] text-[#FDF4E3]/70 flex items-center gap-1.5 ${
-                    isRTL ? "flex-row-reverse font-arabic" : "font-mono"
+                    isRTL ? "font-arabic" : "font-mono"
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-[#40E0D0] animate-pulse shrink-0" />
@@ -480,13 +456,9 @@ export default function CommitStoryShowcase({
       {/* UNIFIED EDITORIAL BOTTOM DOCK */}
       <div className="flex-none border-t border-[#40E0D0]/20 bg-[#0B7A75]/82 backdrop-blur-md px-3 md:px-8 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {/* MOBILE DOCK (< md): Clean 1-Thumb Stepper + Minimalist Dot Pagination + Icons */}
-        <div
-          className={`flex md:hidden items-center justify-between gap-2 ${
-            isRTL ? "flex-row-reverse" : ""
-          }`}
-        >
+        <div className="flex md:hidden items-center justify-between gap-2">
           {/* Thumb Stepper */}
-          <div className={`flex items-center gap-1 shrink-0 ${isRTL ? "flex-row-reverse" : ""}`}>
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => stepChapter(-1)}
@@ -508,9 +480,7 @@ export default function CommitStoryShowcase({
           {/* Minimalist Dot Pagination (Overview + Stories) */}
           {hasStories && (
             <div className="flex-1 min-w-0 flex items-center justify-center overflow-x-auto no-scrollbar">
-              <div
-                className={`flex items-center ${isRTL ? "flex-row-reverse" : ""}`}
-              >
+              <div className="flex items-center">
                 <button
                   type="button"
                   onClick={() => selectChapter(null)}
@@ -565,14 +535,10 @@ export default function CommitStoryShowcase({
         </div>
 
         {/* DESKTOP DOCK (md+): Feather-Light Single-Line Editorial Timeline */}
-        <div
-          className={`hidden md:flex items-center gap-2.5 ${
-            isRTL ? "flex-row-reverse" : ""
-          }`}
-        >
+        <div className="hidden md:flex items-center gap-2.5">
           {/* Compact Stepper Arrows */}
           {hasStories && (
-            <div className={`flex items-center gap-1 shrink-0 ${isRTL ? "flex-row-reverse" : ""}`}>
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => stepChapter(-1)}

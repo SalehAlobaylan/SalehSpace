@@ -299,8 +299,8 @@ export const en: Translation = {
   // Commit Stories
   commitStories: {
     eyebrow: "Build Journal",
-    title: "Clippings",
-    subtitle: "Every new step I build turns into a visual clipping — coming together in one canvas that grows over time.",
+    title: "Clippings from Recent Work",
+    subtitle: "Every new step I build turns into a visual clipping — coming together in one canvas that refreshes with each new build.",
     timelapse: "Time-Lapse",
     expandHero: "Expand",
     milestones: "milestones",
