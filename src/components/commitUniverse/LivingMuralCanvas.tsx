@@ -196,12 +196,17 @@ export default function LivingMuralCanvas({
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
 
+    const isMobilePointer =
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(pointer: coarse)").matches);
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isMobilePointer,
       alpha: true,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, isMobilePointer ? 1.5 : 2)
+    );
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = "";
@@ -699,7 +704,7 @@ export default function LivingMuralCanvas({
 
   return (
     <div className="relative w-full h-full flex items-center justify-center p-0 md:p-3 select-none">
-      <div className="relative w-full h-full lg:max-h-[600px] rounded-2xl p-1 md:p-1.5 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-[0_20px_50px_rgba(4,54,51,0.28)] backdrop-blur-sm overflow-hidden">
+      <div className="relative w-full h-full lg:max-h-[600px] rounded-2xl p-1 md:p-1.5 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-[0_14px_34px_rgba(4,54,51,0.25)] md:backdrop-blur-sm overflow-hidden">
         <div
           ref={containerRef}
           className="relative w-full h-full rounded-xl overflow-hidden bg-[#FDF8EE]/10"

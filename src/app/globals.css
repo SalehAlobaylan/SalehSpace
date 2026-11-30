@@ -271,11 +271,12 @@ body {
   border-top: 1px solid rgba(64, 224, 208, 0.3);
   background: #096e69;
   color: #fdf4e3;
-  box-shadow: 0 -20px 60px rgba(3, 42, 40, 0.45);
+  box-shadow: 0 -16px 40px rgba(3, 42, 40, 0.42);
   transform: translate3d(0, var(--drawer-swipe-movement-y, 0px), 0);
   opacity: 1;
-  transition: transform calc(340ms * var(--drawer-swipe-strength, 1)) var(--ease-out-expo),
-    opacity 240ms var(--ease-out-expo);
+  transition: transform 240ms var(--ease-out-expo), opacity 180ms var(--ease-out-expo);
+  will-change: transform;
+  contain: layout style paint;
   touch-action: pan-y;
 }
 .bui-drawer-popup[data-starting-style],

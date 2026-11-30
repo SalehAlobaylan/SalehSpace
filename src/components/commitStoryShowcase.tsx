@@ -478,8 +478,8 @@ export default function CommitStoryShowcase({
         </div>
       </div>
 
-      {/* UNIFIED EDITORIAL BOTTOM DOCK */}
-      <div className="flex-none border-t border-[#40E0D0]/20 bg-[#0B7A75]/82 backdrop-blur-md px-3 md:px-8 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {/* UNIFIED EDITORIAL BOTTOM DOCK (solid fast scrim on mobile, glass blur on desktop) */}
+      <div className="flex-none border-t border-[#40E0D0]/20 bg-[#0B7A75]/96 md:bg-[#0B7A75]/82 md:backdrop-blur-md px-3 md:px-8 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {/* MOBILE DOCK (< md): Clean 1-Thumb Stepper + Minimalist Dot Pagination + Icons */}
         <div className="flex md:hidden items-center justify-between gap-2">
           {/* Thumb Stepper */}

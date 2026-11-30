@@ -109,15 +109,19 @@ export default function HomeClient({
 
   return (
     <main className="relative w-full h-dvh flex flex-col overflow-clip bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] selection:bg-[#40E0D0] selection:text-[#054A47]">
-      {/* Joyful Sunlit Honey & Turquoise Ambient Glow (isolated inside overflow-clip so glows never inflate scrollWidth) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip">
-        <div className="absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-[#FFB703]/22 blur-[120px]" />
-        <div className="absolute -bottom-40 -right-24 w-[520px] h-[520px] rounded-full bg-[#40E0D0]/20 blur-[130px]" />
-      </div>
+      {/* Joyful Sunlit Honey & Turquoise Ambient Glow — pure CSS radial gradients (0ms GPU blur cost on iPhone) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle 420px at 8% 4%, rgba(255, 183, 3, 0.18), transparent 70%), radial-gradient(circle 460px at 92% 96%, rgba(64, 224, 208, 0.18), transparent 70%)",
+        }}
+      />
 
-      {/* SINGLE CLEAN TOP BAR — Strict 2-Row Max on Mobile, 1 Row on Desktop */}
+      {/* SINGLE CLEAN TOP BAR — Solid scrim on mobile (no WebGL backdrop-blur stall), blur on desktop */}
       <header
-        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/85 backdrop-blur-md px-3.5 md:px-10 py-2 md:py-3 flex flex-wrap items-center justify-between gap-y-1.5 gap-x-2 md:gap-3 ${
+        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/96 md:bg-[#0B7A75]/85 md:backdrop-blur-md px-3.5 md:px-10 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:py-3 flex flex-wrap items-center justify-between gap-y-1.5 gap-x-2 md:gap-3 ${
           isRTL ? "flex-row-reverse" : ""
         }`}
       >
@@ -233,11 +237,12 @@ export default function HomeClient({
 
       </div>
 
-      {/* GITHUB SWIPEABLE DRAWER (Open-first + keepMounted warm cache) */}
+      {/* GITHUB SWIPEABLE DRAWER (modal=trap-focus avoids iOS body scroll-lock reflow) */}
       <Drawer.Root
         open={showGithubModal}
         onOpenChange={setShowGithubModal}
         swipeDirection="down"
+        modal="trap-focus"
       >
         <Drawer.Portal keepMounted={githubMounted}>
           <Drawer.Backdrop className="bui-drawer-backdrop" />
@@ -275,11 +280,12 @@ export default function HomeClient({
         </Drawer.Portal>
       </Drawer.Root>
 
-      {/* TECH STACK SWIPEABLE DRAWER (Open-first + keepMounted warm cache) */}
+      {/* TECH STACK SWIPEABLE DRAWER (modal=trap-focus avoids iOS body scroll-lock reflow) */}
       <Drawer.Root
         open={showTechStackModal}
         onOpenChange={setShowTechStackModal}
         swipeDirection="down"
+        modal="trap-focus"
       >
         <Drawer.Portal keepMounted={techStackMounted}>
           <Drawer.Backdrop className="bui-drawer-backdrop" />
