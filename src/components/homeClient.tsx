@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Drawer } from "@base-ui/react/drawer";
 import { Tabs } from "@base-ui/react/tabs";
 import { X } from "lucide-react";
-import TechStack from "@/components/techStack";
+import TechStack, { MAIN_TECH_ICON_URLS } from "@/components/techStack";
 import CommitStoryShowcase from "@/components/commitStoryShowcase";
 import Socials from "@/components/socials";
 import LanguageSwitcher from "@/components/languageSwitcher";
@@ -28,7 +28,9 @@ export default function HomeClient({
 }) {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [showTechStackModal, setShowTechStackModal] = useState(false);
+  const [techStackMounted, setTechStackMounted] = useState(false);
   const [showGithubModal, setShowGithubModal] = useState(false);
+  const [githubMounted, setGithubMounted] = useState(false);
   const [showcaseMounted, setShowcaseMounted] = useState(false);
 
   const router = useRouter();
@@ -49,6 +51,40 @@ export default function HomeClient({
       setActiveTab(next);
     }
   }
+
+  const openGithubDrawer = () => {
+    setShowGithubModal(true);
+    if (!githubMounted) {
+      requestAnimationFrame(() => setGithubMounted(true));
+    }
+  };
+
+  const openTechStackDrawer = () => {
+    setShowTechStackModal(true);
+    if (!techStackMounted) {
+      requestAnimationFrame(() => setTechStackMounted(true));
+    }
+  };
+
+  useEffect(() => {
+    const prewarm = () => {
+      for (const url of MAIN_TECH_ICON_URLS) {
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = url;
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(prewarm, { timeout: 2200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prewarm, 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -120,7 +156,7 @@ export default function HomeClient({
 
         {/* Clearly Labeled Socials — Always Immediately Accessible */}
         <div className="hidden md:flex items-center [&_>div]:!py-0">
-          <Socials onGithubClick={() => setShowGithubModal(true)} />
+          <Socials onGithubClick={openGithubDrawer} />
         </div>
 
         {/* Navigation + Language (Base UI gliding Tabs.Indicator) */}
@@ -157,13 +193,13 @@ export default function HomeClient({
 
         {/* Mobile Labeled Socials Row (~8% viewport height with generous breathing room) */}
         <div className="w-full md:hidden border-t border-[#40E0D0]/15 mt-1 pt-3.5 pb-2.5 flex items-center">
-          <Socials onGithubClick={() => setShowGithubModal(true)} />
+          <Socials onGithubClick={openGithubDrawer} />
         </div>
       </header>
 
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 min-h-0 relative overflow-clip">
-        {/* TAB 1: OVERVIEW — Directed 3D Editorial Stage */}
+        {/* TAB 1: OVERVIEW — Pause Three.js immediately when a drawer opens so iOS GPU stays silky */}
         <section
           className={`absolute inset-0 overflow-clip transition-opacity duration-400 ${
             activeTab === "overview"
@@ -173,8 +209,8 @@ export default function HomeClient({
         >
           <CommitStoryShowcase
             data={storiesData}
-            isActive={activeTab === "overview"}
-            onOpenTechStack={() => setShowTechStackModal(true)}
+            isActive={activeTab === "overview" && !showGithubModal && !showTechStackModal}
+            onOpenTechStack={openTechStackDrawer}
           />
         </section>
 
@@ -197,13 +233,13 @@ export default function HomeClient({
 
       </div>
 
-      {/* GITHUB SWIPEABLE DRAWER (Base UI: Swipe-Down Bottom Sheet on iOS/Mobile, Floating Modal on Desktop) */}
+      {/* GITHUB SWIPEABLE DRAWER (Open-first + keepMounted warm cache) */}
       <Drawer.Root
         open={showGithubModal}
         onOpenChange={setShowGithubModal}
         swipeDirection="down"
       >
-        <Drawer.Portal>
+        <Drawer.Portal keepMounted={githubMounted}>
           <Drawer.Backdrop className="bui-drawer-backdrop" />
           <Drawer.Viewport className="bui-drawer-viewport">
             <Drawer.Popup className="bui-drawer-popup bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0D827C]">
@@ -219,20 +255,33 @@ export default function HomeClient({
                 <X className="w-4 h-4" />
               </Drawer.Close>
               <Drawer.Content className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-7">
-                {githubSection}
+                {githubMounted ? (
+                  githubSection
+                ) : (
+                  <div className="space-y-4 py-4 animate-pulse">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 rounded-full bg-[#054A47]" />
+                      <div className="space-y-2 flex-1">
+                        <div className="h-5 w-36 rounded bg-[#054A47]" />
+                        <div className="h-3 w-24 rounded bg-[#054A47]" />
+                      </div>
+                    </div>
+                    <div className="h-24 w-full rounded-xl bg-[#054A47]/60" />
+                  </div>
+                )}
               </Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>
         </Drawer.Portal>
       </Drawer.Root>
 
-      {/* TECH STACK SWIPEABLE DRAWER (Base UI: Swipe-Down Bottom Sheet on iOS/Mobile, Interruptible Modal on Desktop) */}
+      {/* TECH STACK SWIPEABLE DRAWER (Open-first + keepMounted warm cache) */}
       <Drawer.Root
         open={showTechStackModal}
         onOpenChange={setShowTechStackModal}
         swipeDirection="down"
       >
-        <Drawer.Portal>
+        <Drawer.Portal keepMounted={techStackMounted}>
           <Drawer.Backdrop className="bui-drawer-backdrop" />
           <Drawer.Viewport className="bui-drawer-viewport">
             <Drawer.Popup className="bui-drawer-popup">
@@ -248,7 +297,15 @@ export default function HomeClient({
                 <X className="w-4 h-4" />
               </Drawer.Close>
               <Drawer.Content className="flex-1 min-h-0 overflow-y-auto px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-8">
-                <TechStack />
+                {techStackMounted ? (
+                  <TechStack />
+                ) : (
+                  <div className="py-8 flex justify-center gap-2 animate-pulse">
+                    {[0, 1, 2, 3, 4, 5].map((n) => (
+                      <div key={n} className="w-10 h-10 rounded-lg bg-[#045C5A]" />
+                    ))}
+                  </div>
+                )}
               </Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>

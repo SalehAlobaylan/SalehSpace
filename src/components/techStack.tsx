@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown } from "lucide-react";
 import { useLocale } from "@/lib/localeContext";
@@ -27,6 +27,47 @@ const mainStack: TechItem[] = [
   { i: "tanstack", key: "tanstack", alt: "TanStack", customSrc: "https://cdn.simpleicons.org/tanstack" },
   { i: "aws", key: "aws", alt: "AWS" },
 ];
+
+export const MAIN_TECH_ICON_URLS = mainStack.map(
+  (tech) => tech.customSrc || `https://skillicons.dev/icons?i=${tech.i}`
+);
+
+function TechIconImg({
+  src,
+  alt,
+  size,
+  eager = false,
+}: {
+  src: string;
+  alt: string;
+  size: 35 | 40;
+  eager?: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <span
+      className="relative inline-flex items-center justify-center rounded-lg bg-[#045C5A]/60 overflow-hidden"
+      style={{ minWidth: size, height: size }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        height={size}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0 && !loaded) {
+            setLoaded(true);
+          }
+        }}
+        className={`h-full w-auto transition-opacity duration-200 ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </span>
+  );
+}
 
 const workedWithStack: TechItem[] = [
   { i: "js", key: "js", alt: "JavaScript" },
@@ -87,9 +128,27 @@ const shieldStack: ShieldItem[] = [
 
 export default function TechStack() {
   const [showWorkedWith, setShowWorkedWith] = useState(false);
+  const [workedWithMounted, setWorkedWithMounted] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const [selectedTech, setSelectedTech] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const { t, isRTL } = useLocale();
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => {
+      setIsDesktop(mq.matches);
+      if (mq.matches) setWorkedWithMounted(true);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const handleWorkedWithToggle = (nextOpen: boolean) => {
+    if (nextOpen) setWorkedWithMounted(true);
+    setShowWorkedWith(nextOpen);
+  };
 
   const handleTechClick = (alt: string, key: string) => {
     if (selectedTech === alt) {
@@ -106,13 +165,13 @@ export default function TechStack() {
     return t.tech[key as keyof typeof t.tech] || "";
   };
 
-  const workedWithContent = (
+  const workedWithContent = workedWithMounted ? (
     <div className="text-center pt-1">
       <h3 className="serif text-xl font-bold mb-4 text-[#F6E5C6]">
         {t.techStack.workedWith}
       </h3>
 
-      {/* Row 1: Skill Icons */}
+      {/* Row 1: Skill Icons (lazy-loaded & only mounted when expanded on mobile) */}
       <div className="flex flex-wrap justify-center gap-1.5 mb-4">
         {workedWithStack.map((tech) => (
           <button
@@ -128,10 +187,9 @@ export default function TechStack() {
                 {tech.textBadge}
               </span>
             ) : (
-              <img
+              <TechIconImg
                 src={tech.customSrc || `https://skillicons.dev/icons?i=${tech.i}`}
-                height="35"
-                className="h-[35px]"
+                size={35}
                 alt={tech.alt}
               />
             )}
@@ -150,7 +208,14 @@ export default function TechStack() {
               selectedTech === shield.alt ? "ring-2 ring-[#FFB703]" : ""
             }`}
           >
-            <img src={shield.src} alt={shield.alt} />
+            <img
+              src={shield.src}
+              alt={shield.alt}
+              loading="lazy"
+              decoding="async"
+              height={28}
+              className="h-[28px] w-auto"
+            />
           </button>
         ))}
       </div>
@@ -167,11 +232,11 @@ export default function TechStack() {
         </div>
       )}
     </div>
-  );
+  ) : null;
 
   return (
     <div className="py-4 md:py-6 border-t border-[#F6E5C6]/10 max-w-2xl mx-auto w-full space-y-6">
-      {/* Stacked in these (Always Visible) */}
+      {/* Stacked in these (Always Visible — 6 pre-warmed icons) */}
       <div className="text-center relative">
         <h3 className="serif text-xl font-bold mb-4 text-[#F6E5C6]">
           {t.techStack.stackedIn} <span className="text-[10px] font-normal text-[#F6E5C6]/45 italic mx-1">{t.techStack.clickToShow}</span>
@@ -186,11 +251,11 @@ export default function TechStack() {
                 selectedTech === tech.alt ? "ring-2 ring-[#FFB703] scale-105" : ""
               }`}
             >
-              <img
+              <TechIconImg
                 src={tech.customSrc || `https://skillicons.dev/icons?i=${tech.i}`}
                 alt={tech.alt}
-                height="40"
-                className="h-[40px]"
+                size={40}
+                eager
               />
             </button>
           ))}
@@ -209,23 +274,24 @@ export default function TechStack() {
         )}
       </div>
 
-      {/* Mobile Base UI Collapsible for Worked With */}
-      <div className="md:hidden">
-        <Collapsible.Root open={showWorkedWith} onOpenChange={setShowWorkedWith}>
-          <div className="text-center">
-            <Collapsible.Trigger className="tactile-press inline-flex items-center gap-1.5 text-xs text-[#FFB703] border border-[#FFB703]/35 bg-[#075B57]/60 px-4 py-2 rounded-full cursor-pointer">
-              <span>{showWorkedWith ? t.techStack.showLess : t.techStack.viewWorkedWith}</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showWorkedWith ? "rotate-180" : ""}`} />
-            </Collapsible.Trigger>
-          </div>
-          <Collapsible.Panel className="bui-collapsible-panel">
-            <div className="pt-4">{workedWithContent}</div>
-          </Collapsible.Panel>
-        </Collapsible.Root>
-      </div>
-
-      {/* Desktop Always Visible Worked With */}
-      <div className="hidden md:block">{workedWithContent}</div>
+      {/* Mobile Base UI Collapsible for Worked With (only mounts 51 extra icons when opened) */}
+      {!isDesktop ? (
+        <div>
+          <Collapsible.Root open={showWorkedWith} onOpenChange={handleWorkedWithToggle}>
+            <div className="text-center">
+              <Collapsible.Trigger className="tactile-press inline-flex items-center gap-1.5 text-xs text-[#FFB703] border border-[#FFB703]/35 bg-[#075B57]/60 px-4 py-2 rounded-full cursor-pointer">
+                <span>{showWorkedWith ? t.techStack.showLess : t.techStack.viewWorkedWith}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showWorkedWith ? "rotate-180" : ""}`} />
+              </Collapsible.Trigger>
+            </div>
+            <Collapsible.Panel className="bui-collapsible-panel">
+              <div className="pt-4">{workedWithContent}</div>
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        </div>
+      ) : (
+        <div>{workedWithContent}</div>
+      )}
     </div>
   );
 }

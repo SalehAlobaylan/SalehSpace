@@ -219,16 +219,21 @@ body {
   will-change: transform, width;
 }
 
-/* Base UI: Swipeable Tech Stack Drawer (mobile bottom sheet) & Modal (desktop) */
+/* Base UI: Swipeable Tech Stack & GitHub Drawer (fast solid scrim on mobile, blur on desktop) */
 .bui-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background-color: rgba(4, 71, 69, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(4, 58, 56, 0.84);
   opacity: 1;
-  transition: opacity 280ms var(--ease-out-expo);
+  transition: opacity 240ms var(--ease-out-expo);
+}
+@media (min-width: 768px) {
+  .bui-drawer-backdrop {
+    background-color: rgba(4, 71, 69, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
 }
 .bui-drawer-backdrop[data-starting-style],
 .bui-drawer-backdrop[data-ending-style] {
@@ -247,6 +252,11 @@ body {
   justify-content: center;
   padding: 0;
   pointer-events: none;
+}
+.bui-drawer-viewport[data-closed],
+.bui-drawer-backdrop[data-closed] {
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .bui-drawer-popup {

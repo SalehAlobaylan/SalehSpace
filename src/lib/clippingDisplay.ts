@@ -1,36 +1,46 @@
 import type { CommitStory, StoryCategory } from "./commitStoryTypes";
 
-const KNOWN_PROJECTS: Record<
-  string,
-  { en: string; ar: string; taglineEn?: string; taglineAr?: string }
-> = {
+type KnownProjectEntry = {
+  en: string;
+  ar: string;
+  taglineEn?: string;
+  taglineAr?: string;
+};
+
+const KNOWN_PROJECTS: Record<string, KnownProjectEntry> = {
   "c4isr-systems": {
-    en: "EMAD",
-    ar: "عماد",
+    en: "EMAD Defense Systems",
+    ar: "أنظمة عماد الدفاعية",
+    taglineEn: "Geospatial intelligence & 3D defense simulation workspace",
+    taglineAr: "منصة خرائط للسياق العام والاستخبارات والمحاكاة ثلاثية الأبعاد",
+  },
+  "c4isr-system": {
+    en: "EMAD Defense Systems",
+    ar: "أنظمة عماد الدفاعية",
     taglineEn: "Geospatial intelligence & 3D defense simulation workspace",
     taglineAr: "منصة خرائط للسياق العام والاستخبارات والمحاكاة ثلاثية الأبعاد",
   },
   emad: {
-    en: "EMAD",
-    ar: "عماد",
+    en: "EMAD Defense Systems",
+    ar: "أنظمة عماد الدفاعية",
     taglineEn: "Geospatial intelligence & 3D defense simulation workspace",
     taglineAr: "منصة خرائط للسياق العام والاستخبارات والمحاكاة ثلاثية الأبعاد",
   },
   dawha: {
-    en: "Dawha",
-    ar: "دوحة",
+    en: "Dawha Genealogy Platform",
+    ar: "منصة دوحة لعلوم الأنساب",
     taglineEn: "Arabic tribal genealogy & historical cartography platform",
     taglineAr: "منصة عربية لتتبّع أنساب القبائل وربط كل ادعاء بمصدره",
   },
   "feed-lab": {
-    en: "Wahb Feed Lab",
-    ar: "مختبر وهب",
+    en: "Wahb App",
+    ar: "تطبيق وهب",
     taglineEn: "Local studio for diagnosing and tuning Wahb feeds",
     taglineAr: "استوديو محلي لفحص وتشخيص خلاصات وهب للأخبار والبودكاست",
   },
   wahb: {
-    en: "Wahb",
-    ar: "وهب",
+    en: "Wahb App",
+    ar: "تطبيق وهب",
     taglineEn: "Production social & news platform powered by a 7-signal ranking engine",
     taglineAr: "منصة تواصل وأخبار مبنية على محرك ترتيب بسبع إشارات",
   },
@@ -48,12 +58,24 @@ const KNOWN_PROJECTS: Record<
   },
 };
 
+function resolveKnownProject(repoName: string): KnownProjectEntry | null {
+  const leaf = (repoName.includes("/") ? repoName.split("/").pop() || repoName : repoName)
+    .toLowerCase()
+    .trim();
+
+  if (KNOWN_PROJECTS[leaf]) return KNOWN_PROJECTS[leaf];
+  if (leaf.includes("c4isr") || leaf.includes("emad")) return KNOWN_PROJECTS["c4isr-systems"];
+  if (leaf.includes("dawha")) return KNOWN_PROJECTS["dawha"];
+  if (leaf.includes("wahb") || leaf.includes("feed-lab")) return KNOWN_PROJECTS["wahb"];
+  if (leaf.includes("silah")) return KNOWN_PROJECTS["silah"];
+  return null;
+}
+
 export function getKnownProjectMeta(
   repoName: string,
   locale: "en" | "ar"
 ): { name: string; tagline: string | null; isKnown: boolean } {
-  const key = repoName.toLowerCase().trim();
-  const known = KNOWN_PROJECTS[key];
+  const known = resolveKnownProject(repoName);
   if (known) {
     return {
       name: locale === "ar" ? known.ar : known.en,
@@ -93,17 +115,16 @@ export function formatProjectName(
   story: Pick<CommitStory, "repo_name" | "project_name" | "project_name_ar">,
   locale: "en" | "ar"
 ): string {
+  const known = resolveKnownProject(story.repo_name);
+  if (known) {
+    return locale === "ar" ? known.ar : known.en;
+  }
+
   if (locale === "ar" && story.project_name_ar?.trim()) {
     return story.project_name_ar.trim();
   }
   if (locale === "en" && story.project_name?.trim()) {
     return story.project_name.trim();
-  }
-
-  const key = story.repo_name.toLowerCase().trim();
-  const known = KNOWN_PROJECTS[key];
-  if (known) {
-    return locale === "ar" ? known.ar : known.en;
   }
 
   return titleCaseSlug(story.repo_name);

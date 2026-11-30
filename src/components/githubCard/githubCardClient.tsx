@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { useState } from "react";
 import { ArrowUpRight, Star } from "lucide-react";
 import { useLocale } from "@/lib/localeContext";
 import { getKnownProjectMeta } from "@/lib/clippingDisplay";
@@ -24,6 +24,14 @@ const HEATMAP_LEVEL_CLASS: Record<0 | 1 | 2 | 3 | 4, string> = {
   2: "bg-[#40E0D0]/55",
   3: "bg-[#40E0D0]/88",
   4: "bg-[#FFB703]",
+};
+
+const HEATMAP_LEVEL_FILL: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: "rgba(253, 244, 227, 0.08)",
+  1: "rgba(64, 224, 208, 0.28)",
+  2: "rgba(64, 224, 208, 0.55)",
+  3: "rgba(64, 224, 208, 0.88)",
+  4: "#FFB703",
 };
 
 const LANG_COLORS: Record<string, string> = {
@@ -85,6 +93,11 @@ export default function GithubCardClient({
 }: GithubCardClientProps) {
   const { t, locale, isRTL } = useLocale();
   const gh = t.github;
+  const [avatarLoaded, setAvatarLoaded] = useState(false);
+
+  const weekCount = contributions?.weeks.length ?? 0;
+  const svgW = Math.max(1, weekCount * 13 - 3);
+  const svgH = 7 * 13 - 3;
 
   return (
     <div
@@ -99,13 +112,24 @@ export default function GithubCardClient({
         }`}
       >
         <div className="flex items-center gap-4 min-w-0">
-          <Image
-            src={user.avatar_url}
-            alt={`${user.login} avatar`}
-            width={64}
-            height={64}
-            className="w-14 h-14 sm:w-16 sm:h-16 rounded-full ring-2 ring-[#40E0D0]/30 shrink-0 object-cover"
-          />
+          <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full ring-2 ring-[#40E0D0]/30 bg-[#054A47] shrink-0 overflow-hidden">
+            <img
+              src={user.avatar_url}
+              alt={`${user.login} avatar`}
+              width={64}
+              height={64}
+              decoding="async"
+              onLoad={() => setAvatarLoaded(true)}
+              ref={(el) => {
+                if (el?.complete && el.naturalWidth > 0 && !avatarLoaded) {
+                  setAvatarLoaded(true);
+                }
+              }}
+              className={`w-full h-full object-cover transition-opacity duration-200 ${
+                avatarLoaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </div>
           <div className="min-w-0 space-y-1">
             <div className="flex items-baseline gap-2.5 flex-wrap">
               <h2
@@ -179,25 +203,35 @@ export default function GithubCardClient({
                 </span>
               </div>
 
+              {/* Single-SVG Contribution Heatmap (1 vector container instead of 424 DOM boxes) */}
               <div
                 dir="ltr"
                 className="w-full overflow-x-auto no-scrollbar pb-1"
               >
-                <div className="inline-flex gap-[2.5px] min-w-max">
-                  {contributions.weeks.map((week, wIdx) => (
-                    <div key={wIdx} className="flex flex-col gap-[2.5px]">
-                      {week.days.map((day) => (
-                        <span
-                          key={day.date}
-                          title={`${day.date}: ${day.count}`}
-                          className={`w-[9.5px] h-[9.5px] sm:w-[10.5px] sm:h-[10.5px] rounded-[2px] transition-opacity hover:opacity-80 ${
-                            HEATMAP_LEVEL_CLASS[day.level]
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <svg
+                  width={svgW}
+                  height={svgH}
+                  viewBox={`0 0 ${svgW} ${svgH}`}
+                  role="img"
+                  aria-label={gh.contributionsTitle}
+                  className="block min-w-max"
+                >
+                  {contributions.weeks.map((week, wIdx) =>
+                    week.days.map((day, dIdx) => (
+                      <rect
+                        key={day.date}
+                        x={wIdx * 13}
+                        y={dIdx * 13}
+                        width={10}
+                        height={10}
+                        rx={2}
+                        fill={HEATMAP_LEVEL_FILL[day.level]}
+                      >
+                        <title>{`${day.date}: ${day.count}`}</title>
+                      </rect>
+                    ))
+                  )}
+                </svg>
               </div>
 
               <div

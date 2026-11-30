@@ -603,8 +603,8 @@ Analyze the repository context and commit session diff, then return strict JSON 
 {
   "significance": 1-5 integer (1=trivial/formatting, 2=minor tweak, 3=solid feature/fix, 4=major subsystem/refactor, 5=milestone architecture),
   "display_repo": "short repo name or redacted domain label",
-  "project_name": "clean human English project name from PRODUCT.md/README (e.g. 'EMAD' for c4isr-systems, 'Dawha' for dawha, 'Wahb Feed Lab' for feed-lab)",
-  "project_name_ar": "اسم المشروع النظيف بالعربية (مثلاً: 'عماد'، 'دوحة'، 'مختبر وهب')",
+  "project_name": "clean human English project name from PRODUCT.md/README (use 'EMAD Defense Systems' for c4isr-systems, 'Dawha Genealogy Platform' for dawha, 'Wahb App' for feed-lab or any Wahb-related repo)",
+  "project_name_ar": "اسم المشروع النظيف بالعربية (استخدم: 'أنظمة عماد الدفاعية' لـ c4isr-systems، 'منصة دوحة لعلوم الأنساب' لـ dawha، 'تطبيق وهب' لـ feed-lab أو أي مستودع مرتبط بوهب)",
   "project_tagline": "1 concise English line (max 78 chars) explaining what this project itself is for a first-time visitor",
   "project_tagline_ar": "سطر عربي واحد مختصر (بحد أقصى 82 حرفاً) يشرح للزائر لأول مرة ما هو هذا المشروع نفسه",
   "title": "editorial English headline (6–9 words, max 58 chars): [Concrete Capability] + [How it joins or elevates the product]",

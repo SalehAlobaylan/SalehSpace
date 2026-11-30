@@ -235,8 +235,8 @@ export async function normalizeAndTranslateClipping(
 
 Your job is to turn a GitHub commit clipping plus its real repository product docs and commit context into crisp, human, magazine-quality bilingual copy in strict JSON:
 {
-  "project_name": "clean human English project name from the repo/PRODUCT.md (e.g. 'EMAD' for c4isr-systems, 'Dawha' for dawha, 'Wahb Feed Lab' for feed-lab — never a raw hyphenated repo slug)",
-  "project_name_ar": "اسم المشروع النظيف بالعربية (مثلاً: 'عماد' لـ c4isr-systems، 'دوحة' لـ dawha، 'مختبر وهب' لـ feed-lab)",
+  "project_name": "clean human English project name from the repo/PRODUCT.md (use 'EMAD Defense Systems' for c4isr-systems, 'Dawha Genealogy Platform' for dawha, 'Wahb App' for feed-lab or any Wahb-related repo — never a raw hyphenated repo slug)",
+  "project_name_ar": "اسم المشروع النظيف بالعربية (استخدم: 'أنظمة عماد الدفاعية' لـ c4isr-systems، 'منصة دوحة لعلوم الأنساب' لـ dawha، 'تطبيق وهب' لـ feed-lab أو أي مستودع مرتبط بوهب)",
   "project_tagline": "1 concise English line (max 78 chars) explaining what this project itself is for a first-time visitor",
   "project_tagline_ar": "سطر عربي واحد مختصر وواضح (بحد أقصى 82 حرفاً) يشرح للزائر لأول مرة ما هو هذا المشروع نفسه",
   "title": "editorial English headline (6–9 words, max 58 chars): [Concrete New Capability] + [How it joins or elevates the product]",
@@ -249,8 +249,8 @@ Your job is to turn a GitHub commit clipping plus its real repository product do
 
 GOLD-STANDARD REFERENCE EXAMPLE (match this exact cadence, clarity, length, and Arabic fluency):
 {
-  "project_name": "EMAD",
-  "project_name_ar": "عماد",
+  "project_name": "EMAD Defense Systems",
+  "project_name_ar": "أنظمة عماد الدفاعية",
   "project_tagline": "Map-centered intelligence and 3D simulation for Riyadh and the region",
   "project_tagline_ar": "منصة خرائط واستخبارات ومحاكاة ثلاثية الأبعاد للرياض والمنطقة",
   "title": "3D Defense Simulation Engine Joins the Map Workbench",
