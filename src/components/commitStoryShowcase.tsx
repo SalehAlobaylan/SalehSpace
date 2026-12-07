@@ -19,6 +19,7 @@ import {
   formatClippingsSummary,
   formatProjectName,
   formatVolumeLabel,
+  getStoriesForVolume,
 } from "@/lib/clippingDisplay";
 import LivingMuralCanvas from "./commitUniverse/LivingMuralCanvas";
 
@@ -59,7 +60,6 @@ export default function CommitStoryShowcase({
   const storyExplanation = (s: CommitStory) =>
     locale === "ar" && s.explanation_ar ? s.explanation_ar : s.explanation;
 
-  const hasStories = data.stories.length > 0;
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(data.hero?.id ?? null);
   const [focusedStoryId, setFocusedStoryId] = useState<string | null>(null);
   const [stepDir, setStepDir] = useState<-1 | 0 | 1>(0);
@@ -78,13 +78,19 @@ export default function CommitStoryShowcase({
     return data.hero ?? data.heroes[0] ?? null;
   }, [data.hero, data.heroes, selectedHeroId]);
 
+  const volumeStories = useMemo(
+    () => getStoriesForVolume(data.stories, activeHero),
+    [data.stories, activeHero]
+  );
+  const hasStories = volumeStories.length > 0;
+
   const focusedIndex = useMemo(
-    () => (focusedStoryId ? data.stories.findIndex((s) => s.id === focusedStoryId) : -1),
-    [data.stories, focusedStoryId]
+    () => (focusedStoryId ? volumeStories.findIndex((s) => s.id === focusedStoryId) : -1),
+    [volumeStories, focusedStoryId]
   );
 
   const focusedStory: CommitStory | null =
-    focusedIndex >= 0 ? data.stories[focusedIndex] : null;
+    focusedIndex >= 0 ? volumeStories[focusedIndex] : null;
 
   const repoGroups = useMemo(() => {
     const map = new Map<
@@ -97,7 +103,7 @@ export default function CommitStoryShowcase({
         category: StoryCategory;
       }
     >();
-    for (const s of data.stories) {
+    for (const s of volumeStories) {
       const existing = map.get(s.repo_name);
       const tagline =
         locale === "ar"
@@ -117,11 +123,11 @@ export default function CommitStoryShowcase({
       }
     }
     return [...map.entries()];
-  }, [data.stories, locale]);
+  }, [volumeStories, locale]);
 
   const fallbackHeroUrl =
     activeHero?.image_url ||
-    data.stories.find((s) => Boolean(s.image_url))?.image_url ||
+    volumeStories.find((s) => Boolean(s.image_url))?.image_url ||
     null;
 
   const selectChapter = (id: string | null) => {
@@ -129,7 +135,7 @@ export default function CommitStoryShowcase({
     if (id === null) {
       setStepDir(0);
     } else {
-      const nextIdx = data.stories.findIndex((s) => s.id === id);
+      const nextIdx = volumeStories.findIndex((s) => s.id === id);
       if (focusedIndex >= 0 && nextIdx >= 0 && nextIdx !== focusedIndex) {
         setStepDir(nextIdx > focusedIndex ? 1 : -1);
       } else {
@@ -146,16 +152,16 @@ export default function CommitStoryShowcase({
     setStepDir(dir);
     if (focusedIndex === -1) {
       setFocusedStoryId(
-        dir === 1 ? data.stories[0].id : data.stories[data.stories.length - 1].id
+        dir === 1 ? volumeStories[0].id : volumeStories[volumeStories.length - 1].id
       );
       return;
     }
     const next = focusedIndex + dir;
-    if (next < 0 || next >= data.stories.length) {
+    if (next < 0 || next >= volumeStories.length) {
       setStepDir(0);
       setFocusedStoryId(null);
     } else {
-      setFocusedStoryId(data.stories[next].id);
+      setFocusedStoryId(volumeStories[next].id);
     }
   };
 
@@ -426,7 +432,7 @@ export default function CommitStoryShowcase({
                       isRTL ? "font-arabic" : "font-mono"
                     }`}
                   >
-                    {formatClippingsSummary(data.totalStories, repoGroups.length, locale)}
+                    {formatClippingsSummary(volumeStories.length, repoGroups.length, locale)}
                   </p>
                 </div>
               )}
@@ -460,7 +466,7 @@ export default function CommitStoryShowcase({
           {fallbackHeroUrl ? (
             <LivingMuralCanvas
               muralUrl={fallbackHeroUrl}
-              stories={data.stories}
+              stories={volumeStories}
               beacons={activeHero?.beacons}
               focusedStoryId={focusedStoryId}
               hoveredRepo={hoveredRepo}
@@ -520,7 +526,7 @@ export default function CommitStoryShowcase({
                     }`}
                   />
                 </button>
-                {data.stories.map((story, idx) => {
+                {volumeStories.map((story, idx) => {
                   const isSelected = focusedStoryId === story.id;
                   return (
                     <button
@@ -603,10 +609,10 @@ export default function CommitStoryShowcase({
                     : "bg-[#0E8B85]/40 text-[#FDF4E3]/85 border-[#40E0D0]/20 hover:border-[#40E0D0]"
                 }`}
               >
-                {cs.universeView} ({data.stories.length})
+                {cs.universeView} ({volumeStories.length})
               </button>
 
-              {data.stories.map((story) => {
+              {volumeStories.map((story) => {
                 const isSelected = focusedStoryId === story.id;
                 return (
                   <button

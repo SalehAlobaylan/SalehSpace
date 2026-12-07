@@ -25,6 +25,19 @@ export async function POST(request: Request) {
     const status: HeroStatus =
       statusRaw === "published" || statusRaw === "archived" ? statusRaw : "draft";
     const autoLocate = form.get("auto_locate") !== "false";
+    const storyIdsRaw = form.get("story_ids");
+
+    let selectedIds: string[] = [];
+    if (typeof storyIdsRaw === "string" && storyIdsRaw.trim()) {
+      try {
+        const parsed = JSON.parse(storyIdsRaw);
+        if (Array.isArray(parsed)) {
+          selectedIds = parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 0);
+        }
+      } catch {
+        // ignore malformed story_ids
+      }
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "Image file is required" }, { status: 400 });
@@ -51,7 +64,10 @@ export async function POST(request: Request) {
     const stored = await storeStoryImage(key, bytes, mimeType);
 
     const { stories } = await getAdminClippingsData();
-    const volumeStories = stories.slice(0, 8);
+    const volumeStories =
+      selectedIds.length > 0
+        ? stories.filter((s) => selectedIds.includes(s.id))
+        : stories.slice(0, 7);
 
     let beacons = {};
     let locatorProvider = "skipped";

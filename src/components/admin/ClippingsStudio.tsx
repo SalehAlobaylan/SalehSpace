@@ -3,20 +3,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BarChart3,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Crosshair,
   Eye,
+  EyeOff,
+  FileText,
+  FolderGit2,
+  Grid3X3,
   Languages,
   Lock,
   LogOut,
+  MapPin,
+  Plus,
+  RotateCcw,
   Save,
+  Search,
   Sparkles,
+  Trash2,
   Upload,
   Wand2,
+  X,
 } from "lucide-react";
+import RepoSourcesManager from "./RepoSourcesManager";
+import NewVolumeModal from "./NewVolumeModal";
 import type {
   BeaconMap,
   CommitStory,
@@ -33,6 +51,17 @@ interface ClippingsStudioProps {
 }
 
 const DEFAULT_PIN: MuralBeacon = { x: 0.5, y: 0.5, zoom: 2.0, source: "manual" };
+
+const VIBE_PRESETS = [
+  "Sunlit coastal workshop & bay",
+  "Arabian desert observatory & oases",
+  "Mediterranean harbor terrace",
+  "Golden hour glass train concourse",
+];
+
+function beaconsEqual(a: BeaconMap, b: BeaconMap): boolean {
+  return JSON.stringify(a || {}) === JSON.stringify(b || {});
+}
 
 export default function ClippingsStudio({
   initialAuthenticated,
@@ -69,6 +98,29 @@ export default function ClippingsStudio({
     initialData?.stories?.[0]?.id ?? null
   );
 
+  const [studioTab, setStudioTab] = useState<"mural" | "repos">("mural");
+  const [repoSummary, setRepoSummary] = useState<{ included: number; total: number } | null>(null);
+
+  // Upgraded Studio UI states
+  const [newVolumeOpen, setNewVolumeOpen] = useState(false);
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [clippingFilter, setClippingFilter] = useState<"all" | "mapped" | "unplaced">("all");
+  const [clippingSearch, setClippingSearch] = useState("");
+  const [inspectorTab, setInspectorTab] = useState<"beacon" | "copy">("beacon");
+  const [copyLangTab, setCopyLangTab] = useState<"en" | "ar">("en");
+  const [showGrid, setShowGrid] = useState(false);
+  const [showPins, setShowPins] = useState(true);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptScope, setPromptScope] = useState<"unplaced" | "mapped" | "all">("unplaced");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "repos") setStudioTab("repos");
+  }, []);
+
   const [customVibe, setCustomVibe] = useState("");
   const [promptText, setPromptText] = useState(initialPrompt);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -93,6 +145,7 @@ export default function ClippingsStudio({
   );
 
   useEffect(() => {
+    setConfirmDeleteId(null);
     if (!selectedStoryObj) return;
     setEditProjectEn(selectedStoryObj.project_name || "");
     setEditProjectAr(selectedStoryObj.project_name_ar || "");
@@ -123,11 +176,79 @@ export default function ClippingsStudio({
     if (hero.world_prompt) setPromptText(hero.world_prompt);
   }, []);
 
+  // Dirty state tracking for Volume & Copy
+  const isVolumeDirty = useMemo(() => {
+    if (!activeHero) return false;
+    const savedLabel = activeHero.volume_label || `Vol. ${activeHero.version}`;
+    return (
+      !beaconsEqual(beacons, activeHero.beacons || {}) ||
+      volumeLabel.trim() !== savedLabel ||
+      status !== (activeHero.status || "published")
+    );
+  }, [activeHero, beacons, volumeLabel, status]);
+
+  const isCopyDirty = useMemo(() => {
+    if (!selectedStoryObj) return false;
+    return (
+      editProjectEn !== (selectedStoryObj.project_name || "") ||
+      editProjectAr !== (selectedStoryObj.project_name_ar || "") ||
+      editTaglineEn !== (selectedStoryObj.project_tagline || "") ||
+      editTaglineAr !== (selectedStoryObj.project_tagline_ar || "") ||
+      editTitleEn !== (selectedStoryObj.title || "") ||
+      editExplEn !== (selectedStoryObj.explanation || "") ||
+      editTitleAr !== (selectedStoryObj.title_ar || "") ||
+      editExplAr !== (selectedStoryObj.explanation_ar || "") ||
+      editHighlightsEn !== (selectedStoryObj.highlights || []).join("\n") ||
+      editHighlightsAr !== (selectedStoryObj.highlights_ar || []).join("\n")
+    );
+  }, [
+    selectedStoryObj,
+    editProjectEn,
+    editProjectAr,
+    editTaglineEn,
+    editTaglineAr,
+    editTitleEn,
+    editExplEn,
+    editTitleAr,
+    editExplAr,
+    editHighlightsEn,
+    editHighlightsAr,
+  ]);
+
+  const mappedCount = useMemo(
+    () => stories.filter((s) => Boolean(beacons[s.id])).length,
+    [stories, beacons]
+  );
+  const unplacedCount = stories.length - mappedCount;
+  const arReadyCount = useMemo(
+    () => stories.filter((s) => Boolean(s.title_ar && s.explanation_ar)).length,
+    [stories]
+  );
+
+  const visibleStories = useMemo(() => {
+    const q = clippingSearch.trim().toLowerCase();
+    return stories
+      .map((story, idx) => ({ story, idx, pin: beacons[story.id] }))
+      .filter(({ story, pin }) => {
+        if (clippingFilter === "mapped" && !pin) return false;
+        if (clippingFilter === "unplaced" && pin) return false;
+        if (q) {
+          const hay = `${story.title} ${story.title_ar || ""} ${story.repo_name} ${story.project_name || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+  }, [stories, beacons, clippingFilter, clippingSearch]);
+
   const fetchAdminData = useCallback(
-    async (vibeOverride?: string) => {
-      const q = vibeOverride?.trim()
-        ? `?vibe=${encodeURIComponent(vibeOverride.trim())}`
-        : "";
+    async (opts?: { vibe?: string; scope?: "unplaced" | "mapped" | "all"; heroId?: string | null }) => {
+      const params = new URLSearchParams();
+      if (opts?.vibe?.trim()) params.set("vibe", opts.vibe.trim());
+      if (opts?.scope) params.set("scope", opts.scope);
+      const targetHeroId = opts?.heroId ?? selectedHeroId;
+      if (targetHeroId) params.set("heroId", targetHeroId);
+      const q = params.toString() ? `?${params.toString()}` : "";
+
       const res = await fetch(`/api/admin/clippings${q}`);
       if (res.status === 401) {
         setAuthed(false);
@@ -191,6 +312,21 @@ export default function ClippingsStudio({
     }));
   };
 
+  const nudgePin = (storyId: string, dx: number, dy: number) => {
+    setBeacons((prev) => {
+      const cur = prev[storyId] || DEFAULT_PIN;
+      return {
+        ...prev,
+        [storyId]: {
+          ...cur,
+          x: Number(Math.max(0.05, Math.min(0.95, cur.x + dx)).toFixed(4)),
+          y: Number(Math.max(0.05, Math.min(0.95, cur.y + dy)).toFixed(4)),
+          source: "manual",
+        },
+      };
+    });
+  };
+
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingStoryRef.current) return;
     updatePinCoords(draggingStoryRef.current, e.clientX, e.clientY);
@@ -202,7 +338,8 @@ export default function ClippingsStudio({
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!selectedStoryId) return;
-    if ((e.target as HTMLElement).dataset.pin === "true") return;
+    if ((e.target as HTMLElement).closest("[data-pin='true']")) return;
+    if ((e.target as HTMLElement).closest("[data-hud='true']")) return;
     updatePinCoords(selectedStoryId, e.clientX, e.clientY);
   };
 
@@ -229,7 +366,7 @@ export default function ClippingsStudio({
       showToast(
         finalStatus === "published"
           ? "Saved & published live to SalehSpace!"
-          : "Saved draft beacons."
+          : "Saved volume beacons."
       );
     } catch {
       showToast("Error saving changes.");
@@ -238,14 +375,34 @@ export default function ClippingsStudio({
     }
   };
 
+  const handleRemovePin = (storyId: string) => {
+    setBeacons((prev) => {
+      if (!prev[storyId]) return prev;
+      const next = { ...prev };
+      delete next[storyId];
+      return next;
+    });
+    showToast("Removed beacon from this mural. Click Save to apply.");
+  };
+
   const handleAutoLocate = async () => {
     if (!activeHero) return;
-    setBusyMessage("Running Vision Auto-Locator...");
+    const mappedIds = Object.keys(beacons);
+    const storyIds = mappedIds.length > 0 ? mappedIds : undefined;
+    setBusyMessage(
+      mappedIds.length > 0
+        ? `Running Vision Auto-Locator for ${mappedIds.length} mapped clippings...`
+        : "Running Vision Auto-Locator..."
+    );
     try {
       const res = await fetch("/api/admin/clippings/locate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ heroId: activeHero.id, preserveManual: false }),
+        body: JSON.stringify({
+          heroId: activeHero.id,
+          preserveManual: false,
+          storyIds,
+        }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
@@ -288,9 +445,7 @@ export default function ClippingsStudio({
       if (!res.ok || !json.hero) throw new Error(json.error || "Upload failed");
       setHeroes((prev) => [json.hero!, ...prev]);
       syncHeroIntoEditor(json.hero);
-      showToast(
-        `Uploaded (${json.storage}) · Beacons via ${json.locatorProvider}`
-      );
+      showToast(`Uploaded (${json.storage}) · Beacons via ${json.locatorProvider}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -298,11 +453,19 @@ export default function ClippingsStudio({
     }
   };
 
-  const handleRefreshPrompt = async () => {
-    setBusyMessage("Updating Creative Director prompt...");
+  const handleRefreshPrompt = async (
+    scopeOverride?: "unplaced" | "mapped" | "all",
+    vibeOverride?: string
+  ) => {
+    const nextScope = scopeOverride ?? promptScope;
+    const nextVibe = vibeOverride ?? customVibe;
+    if (scopeOverride) setPromptScope(scopeOverride);
+    if (vibeOverride !== undefined) setCustomVibe(vibeOverride);
+
+    setBusyMessage("Rebuilding Creative Director prompt...");
     try {
-      await fetchAdminData(customVibe);
-      showToast("Prompt updated with your vibe.");
+      await fetchAdminData({ vibe: nextVibe, scope: nextScope });
+      showToast(`Prompt rebuilt (${nextScope}).`);
     } finally {
       setBusyMessage(null);
     }
@@ -398,13 +561,85 @@ export default function ClippingsStudio({
     }
   };
 
+  const handleDeleteStory = async (storyId: string) => {
+    setBusyMessage("Deleting clipping...");
+    try {
+      const res = await fetch("/api/admin/clippings/stories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyId }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to delete clipping");
+      }
+      setStories((prev) => {
+        const next = prev.filter((s) => s.id !== storyId);
+        if (selectedStoryId === storyId) {
+          setSelectedStoryId(next[0]?.id ?? null);
+        }
+        return next;
+      });
+      setBeacons((prev) => {
+        if (!prev[storyId]) return prev;
+        const next = { ...prev };
+        delete next[storyId];
+        return next;
+      });
+      setHeroes((prev) =>
+        prev.map((h) => {
+          if (!h.beacons?.[storyId]) return h;
+          const nextBeacons = { ...h.beacons };
+          delete nextBeacons[storyId];
+          return { ...h, beacons: nextBeacons };
+        })
+      );
+      setConfirmDeleteId(null);
+      showToast("Clipping permanently deleted.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to delete clipping");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  // Unsaved changes guard & Cmd/Ctrl+S save shortcut
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isVolumeDirty || isCopyDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        if (studioTab !== "mural") return;
+        e.preventDefault();
+        if (inspectorTab === "copy" && isCopyDirty) {
+          handleSaveStoryCopy();
+        } else if (isVolumeDirty) {
+          handleSave();
+        }
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  });
+
   // Unauthenticated gate
   if (!authed) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0B7A75] via-[#0D837E] to-[#086561] text-[#FDF4E3] flex items-center justify-center p-6">
+      <div
+        dir="ltr"
+        className="min-h-screen bg-gradient-to-br from-[#0B7A75] via-[#0D837E] to-[#086561] text-[#FDF4E3] flex items-center justify-center p-6"
+      >
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-md rounded-2xl border border-[#40E0D0]/30 bg-[#096E69]/80 backdrop-blur-md p-8 space-y-5 shadow-2xl"
+          className="w-full max-w-md rounded-2xl border border-[#40E0D0]/30 bg-[#096E69]/85 backdrop-blur-md p-8 space-y-5 shadow-2xl"
         >
           <div className="flex items-center gap-2.5 text-[#40E0D0]">
             <Lock className="w-5 h-5" />
@@ -412,9 +647,9 @@ export default function ClippingsStudio({
               SalehSpace · Private Studio
             </span>
           </div>
-          <h1 className="text-2xl font-bold serif">Clippings Beacon Studio</h1>
+          <h1 className="text-2xl font-bold serif">Clippings Studio</h1>
           <p className="text-sm text-[#FDF4E3]/75">
-            Enter your admin passcode to manage murals, drag beacon pins, and publish Volumes.
+            Enter your admin passcode to manage murals, beacons, repo sources, and bilingual copy.
           </p>
           <input
             type="password"
@@ -438,14 +673,18 @@ export default function ClippingsStudio({
     );
   }
 
-  const selectedStory = stories.find((s) => s.id === selectedStoryId) ?? null;
+  const selectedStoryIndex = stories.findIndex((s) => s.id === selectedStoryId);
+  const selectedStory = selectedStoryIndex >= 0 ? stories[selectedStoryIndex] : null;
   const selectedPin = selectedStoryId ? beacons[selectedStoryId] ?? null : null;
 
   return (
-    <div className="h-dvh overflow-y-auto bg-gradient-to-br from-[#0B7A75] via-[#0D837E] to-[#086561] text-[#FDF4E3] flex flex-col">
+    <div
+      dir="ltr"
+      className="h-dvh overflow-y-auto bg-gradient-to-br from-[#0B7A75] via-[#0D837E] to-[#086561] text-[#FDF4E3] flex flex-col"
+    >
       {/* Top Studio Header */}
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-b border-[#40E0D0]/20 bg-[#096B67]/90 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-[#40E0D0]/20 bg-[#096B67]/92 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/en"
             className="inline-flex items-center gap-1.5 text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
@@ -454,14 +693,45 @@ export default function ClippingsStudio({
             <span>Back to Site</span>
           </Link>
           <span className="opacity-30">|</span>
-          <nav className="flex items-center gap-1 bg-[#075B57] p-0.5 rounded-lg border border-[#40E0D0]/25">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono bg-[#40E0D0] text-[#054A47] font-semibold">
+          <nav className="flex items-center gap-1 bg-[#075B57] p-0.5 rounded-xl border border-[#40E0D0]/25">
+            <button
+              type="button"
+              onClick={() => setStudioTab("mural")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
+                studioTab === "mural"
+                  ? "bg-[#40E0D0] text-[#054A47] font-semibold shadow-sm"
+                  : "text-[#FDF4E3]/80 hover:text-[#40E0D0]"
+              }`}
+            >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Clippings Studio</span>
-            </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioTab("repos")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
+                studioTab === "repos"
+                  ? "bg-[#40E0D0] text-[#054A47] font-semibold shadow-sm"
+                  : "text-[#FDF4E3]/80 hover:text-[#40E0D0]"
+              }`}
+            >
+              <FolderGit2 className="w-3.5 h-3.5" />
+              <span>Repo Sources</span>
+              {repoSummary && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                    studioTab === "repos"
+                      ? "bg-[#054A47]/20 text-[#054A47]"
+                      : "bg-[#064E4B] text-[#40E0D0]"
+                  }`}
+                >
+                  {repoSummary.included}/{repoSummary.total}
+                </span>
+              )}
+            </button>
             <Link
               href="/en/admin/stats"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
             >
               <BarChart3 className="w-3.5 h-3.5 text-[#FFB703]" />
               <span>Stats</span>
@@ -470,67 +740,86 @@ export default function ClippingsStudio({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Volume Selector */}
-          <select
-            value={activeHero?.id || ""}
-            onChange={(e) => {
-              const found = heroes.find((h) => h.id === e.target.value) ?? null;
-              syncHeroIntoEditor(found);
-            }}
-            className="px-3 py-1.5 rounded-lg bg-[#075B57] border border-[#40E0D0]/30 text-xs font-mono text-[#FDF4E3]"
-          >
-            {heroes.map((h) => (
-              <option key={h.id} value={h.id}>
-                v{h.version} · {h.volume_label || `Vol. ${h.version}`} ({h.status})
-              </option>
-            ))}
-          </select>
+          {studioTab === "mural" && (
+            <>
+              <select
+                value={activeHero?.id || ""}
+                onChange={(e) => {
+                  const found = heroes.find((h) => h.id === e.target.value) ?? null;
+                  syncHeroIntoEditor(found);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#075B57] border border-[#40E0D0]/30 text-xs font-mono text-[#FDF4E3]"
+              >
+                {heroes.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    v{h.version} · {h.volume_label || `Vol. ${h.version}`} ({h.status})
+                  </option>
+                ))}
+              </select>
 
-          <button
-            type="button"
-            onClick={handleNormalizeAllStories}
-            disabled={stories.length === 0 || Boolean(busyMessage)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FFB703]/45 bg-[#0E8B85]/70 hover:border-[#FFB703] text-xs font-mono cursor-pointer disabled:opacity-50"
-          >
-            <Languages className="w-3.5 h-3.5 text-[#FFB703]" />
-            <span>Normalize All (EN+AR)</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleNormalizeAllStories}
+                disabled={stories.length === 0 || Boolean(busyMessage)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FFB703]/45 bg-[#0E8B85]/70 hover:border-[#FFB703] text-xs font-mono cursor-pointer disabled:opacity-50 transition"
+              >
+                <Languages className="w-3.5 h-3.5 text-[#FFB703]" />
+                <span>Normalize All</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleAutoLocate}
-            disabled={!activeHero || Boolean(busyMessage)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#40E0D0]/35 bg-[#0E8B85]/70 hover:border-[#40E0D0] text-xs font-mono cursor-pointer disabled:opacity-50"
-          >
-            <Wand2 className="w-3.5 h-3.5 text-[#FFB703]" />
-            <span>Auto-Detect Beacons</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleAutoLocate}
+                disabled={!activeHero || Boolean(busyMessage)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#40E0D0]/35 bg-[#0E8B85]/70 hover:border-[#40E0D0] text-xs font-mono cursor-pointer disabled:opacity-50 transition"
+              >
+                <Wand2 className="w-3.5 h-3.5 text-[#FFB703]" />
+                <span>Auto-Detect</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => handleSave()}
-            disabled={!activeHero || Boolean(busyMessage)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FDF4E3]/30 bg-[#0E8B85] hover:border-[#FDF4E3] text-xs font-mono cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save</span>
-          </button>
+              {isVolumeDirty && (
+                <button
+                  type="button"
+                  onClick={() => syncHeroIntoEditor(activeHero)}
+                  disabled={Boolean(busyMessage)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#FDF4E3]/25 text-xs font-mono text-[#FDF4E3]/80 hover:border-[#FDF4E3]/60 cursor-pointer transition"
+                  title="Revert unsaved volume changes"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
 
-          <button
-            type="button"
-            onClick={() => handleSave("published")}
-            disabled={!activeHero || Boolean(busyMessage)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 cursor-pointer disabled:opacity-50"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Publish Live</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => handleSave()}
+                disabled={!activeHero || Boolean(busyMessage)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono cursor-pointer disabled:opacity-50 transition ${
+                  isVolumeDirty
+                    ? "bg-[#FFB703] text-[#054A47] font-semibold shadow-md shadow-[#FFB703]/20"
+                    : "border border-[#FDF4E3]/30 bg-[#0E8B85] hover:border-[#FDF4E3]"
+                }`}
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{isVolumeDirty ? "Save Changes" : "Saved"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSave("published")}
+                disabled={!activeHero || Boolean(busyMessage)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 cursor-pointer disabled:opacity-50 transition"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Publish Live</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
-            className="p-1.5 rounded-lg border border-[#40E0D0]/20 hover:border-rose-300 text-[#FDF4E3]/70 hover:text-rose-200 cursor-pointer"
+            className="p-1.5 rounded-lg border border-[#40E0D0]/20 hover:border-rose-300 text-[#FDF4E3]/70 hover:text-rose-200 cursor-pointer transition"
           >
             <LogOut className="w-3.5 h-3.5" />
           </button>
@@ -540,439 +829,955 @@ export default function ClippingsStudio({
       {/* Status / Toast Banner */}
       {(busyMessage || toast) && (
         <div className="px-6 py-2 bg-[#075B57] border-b border-[#40E0D0]/25 text-xs font-mono text-[#40E0D0] flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+          <Sparkles className="w-3.5 h-3.5 animate-pulse shrink-0" />
           <span>{busyMessage || toast}</span>
         </div>
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 max-w-[1600px] w-full mx-auto">
-        {/* Left 8 Cols: Interactive 16:9 Draggable Pin Canvas + Upload Dropzone */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* Volume Label + Status Bar */}
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="text"
-              value={volumeLabel}
-              onChange={(e) => setVolumeLabel(e.target.value)}
-              placeholder="Volume Label (e.g. Vol. 1 · Jumada I 1448)"
-              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-[#075B57]/80 border border-[#40E0D0]/25 text-sm text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
-            />
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as HeroStatus)}
-              className="px-3 py-1.5 rounded-lg bg-[#075B57]/80 border border-[#40E0D0]/25 text-xs font-mono text-[#FDF4E3]"
-            >
-              <option value="draft">Draft (hidden)</option>
-              <option value="published">Published (live)</option>
-              <option value="archived">Archived</option>
-            </select>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#40E0D0]/50 bg-[#0E8B85]/50 hover:bg-[#0E8B85]/80 text-xs font-mono cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-[#FFB703]" />
-              <span>Upload New Mural</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleFileUpload(file);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-
-          {/* Interactive 16:9 Canvas */}
-          <div className="rounded-2xl p-2 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-xl">
-            <div
-              ref={canvasRef}
-              onClick={handleCanvasClick}
-              onPointerMove={handleCanvasPointerMove}
-              onPointerUp={handleCanvasPointerUp}
-              onPointerLeave={handleCanvasPointerUp}
-              className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#075B57] select-none cursor-crosshair"
-            >
-              {activeHero?.image_url ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={activeHero.image_url}
-                  alt={volumeLabel}
-                  draggable={false}
-                  className="w-full h-full object-cover pointer-events-none"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-sm font-mono text-[#FDF4E3]/60">
-                  Upload a 16:9 panoramic mural to begin placing beacons.
-                </div>
-              )}
-
-              {/* Draggable Beacon Pins */}
-              {stories.map((story, idx) => {
-                const pin = beacons[story.id];
-                if (!pin) return null;
-                const isSelected = selectedStoryId === story.id;
-                return (
-                  <button
-                    key={story.id}
-                    type="button"
-                    data-pin="true"
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      setSelectedStoryId(story.id);
-                      draggingStoryRef.current = story.id;
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedStoryId(story.id);
-                    }}
-                    style={{
-                      left: `${pin.x * 100}%`,
-                      top: `${pin.y * 100}%`,
-                    }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 group cursor-grab active:cursor-grabbing z-10 ${
-                      isSelected ? "z-20" : ""
-                    }`}
-                  >
-                    <span
-                      className={`flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-mono font-bold shadow-lg border-2 transition-transform ${
-                        isSelected
-                          ? "bg-[#FFB703] text-[#054A47] border-[#FDF8EE] scale-125"
-                          : "bg-[#096E69]/90 text-[#FDF4E3] border-[#40E0D0] hover:scale-110"
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-8 whitespace-nowrap px-2 py-0.5 rounded bg-[#075B57]/95 border border-[#40E0D0]/40 text-[10px] font-mono text-[#FDF4E3] opacity-0 group-hover:opacity-100 transition-opacity">
-                      {story.title}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <p className="text-xs font-mono text-[#FDF4E3]/70">
-            Tip: Select a clipping on the right, then <strong>click anywhere on the drawing</strong> or{" "}
-            <strong>drag its numbered pin</strong> to place it dead-center.
-          </p>
-
-          {/* Creative Director Prompt Builder (for free manual generation in Gemini/ChatGPT) */}
-          <div className="rounded-xl border border-[#40E0D0]/25 bg-[#075B57]/60 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
-                Creative Director Prompt (Copy → Gemini / ChatGPT → Upload)
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyPrompt}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0E8B85] border border-[#40E0D0]/30 text-xs font-mono hover:border-[#40E0D0] cursor-pointer"
-              >
-                {copiedPrompt ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#40E0D0]" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Prompt</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="flex gap-2">
+      {studioTab === "repos" ? (
+        <RepoSourcesManager
+          onSummaryChange={setRepoSummary}
+          onToast={showToast}
+        />
+      ) : (
+        <div className="flex-1 max-w-[1600px] w-full mx-auto p-6 space-y-5">
+          {/* Volume Telemetry & Metadata Strip (Matches Repo Sources Polish) */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 px-5 py-3.5 shadow-lg">
+            <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
               <input
                 type="text"
-                value={customVibe}
-                onChange={(e) => setCustomVibe(e.target.value)}
-                placeholder="Optional custom world theme (e.g. 'Sunlit Venetian canal workshop' or 'Golden hour train station')..."
-                className="flex-1 px-3 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/25 text-xs text-[#FDF4E3] placeholder:text-[#FDF4E3]/45 focus:outline-none focus:border-[#40E0D0]"
+                value={volumeLabel}
+                onChange={(e) => setVolumeLabel(e.target.value)}
+                placeholder="Volume Label (e.g. Vol. 2 · Jumada I)"
+                className="flex-1 min-w-[180px] max-w-[340px] px-3 py-1.5 rounded-xl bg-[#064E4B] border border-[#40E0D0]/25 text-sm font-medium text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
               />
-              <button
-                type="button"
-                onClick={handleRefreshPrompt}
-                className="px-3 py-1.5 rounded-lg border border-[#40E0D0]/30 bg-[#0E8B85]/70 text-xs font-mono hover:border-[#40E0D0] cursor-pointer"
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as HeroStatus)}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-mono ${
+                  status === "published"
+                    ? "bg-[#40E0D0]/15 border-[#40E0D0]/45 text-[#40E0D0]"
+                    : status === "draft"
+                      ? "bg-[#FFB703]/15 border-[#FFB703]/45 text-[#FFB703]"
+                      : "bg-[#064E4B] border-[#FDF4E3]/20 text-[#FDF4E3]/70"
+                }`}
               >
-                Rebuild
-              </button>
+                <option value="draft">Draft (hidden)</option>
+                <option value="published">Published (live)</option>
+                <option value="archived">Archived</option>
+              </select>
             </div>
-            <textarea
-              value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              rows={5}
-              className="w-full p-3 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-mono text-[#FDF4E3]/85 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
-            />
-          </div>
-        </div>
 
-        {/* Right 4 Cols: Clipping Pin List + Live Zoom Crop Preview */}
-        <div className="lg:col-span-4 space-y-4">
-          {/* Live Zoom Preview for Selected Pin */}
-          {selectedStory && activeHero?.image_url && (
-            <div className="rounded-xl border border-[#40E0D0]/25 bg-[#075B57]/70 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#40E0D0]">
-                  Zoom Crop Preview
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="px-3 py-1.5 rounded-xl bg-[#064E4B] border border-[#40E0D0]/30 flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-[#40E0D0]" />
+                <span className="text-xs font-mono font-bold text-[#40E0D0]">
+                  {mappedCount}
                 </span>
-                {selectedPin && (
-                  <span className="text-[10px] font-mono text-[#FDF4E3]/70">
-                    x:{selectedPin.x.toFixed(2)} · y:{selectedPin.y.toFixed(2)} ·{" "}
-                    {selectedPin.zoom.toFixed(2)}× ({selectedPin.source})
-                  </span>
-                )}
+                <span className="text-[10px] font-mono text-[#FDF4E3]/65">
+                  On Mural
+                </span>
               </div>
 
-              <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-[#FDF4E3]/25 bg-[#054A47]">
-                {selectedPin ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={activeHero.image_url}
-                    alt={selectedStory.title}
-                    className="w-full h-full object-cover transition-transform duration-150"
-                    style={{
-                      transformOrigin: `${selectedPin.x * 100}% ${selectedPin.y * 100}%`,
-                      transform: `scale(${selectedPin.zoom})`,
-                    }}
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs font-mono text-[#FDF4E3]/60 px-4 text-center">
-                    Click on the mural to place a beacon for &ldquo;{selectedStory.title}&rdquo;
+              <div className="px-3 py-1.5 rounded-xl bg-[#064E4B] border border-[#FFB703]/25 flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-[#FFB703]" />
+                <span className="text-xs font-mono font-bold text-[#FFB703]">
+                  {unplacedCount}
+                </span>
+                <span className="text-[10px] font-mono text-[#FDF4E3]/65">
+                  Unplaced
+                </span>
+              </div>
+
+              <div className="px-3 py-1.5 rounded-xl bg-[#064E4B] border border-emerald-300/25 flex items-center gap-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                <span className="text-xs font-mono font-bold text-emerald-300">
+                  {arReadyCount}/{stories.length}
+                </span>
+                <span className="text-[10px] font-mono text-[#FDF4E3]/65">
+                  AR Ready
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDroppedFile(null);
+                  setNewVolumeOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 transition cursor-pointer shadow-md shadow-[#40E0D0]/20"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Volume</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 12-Col Studio Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left 8 Cols: Interactive Mural Stage + Collapsible Creative Director Prompt */}
+            <div className="lg:col-span-8 space-y-5">
+              {/* Interactive 16:9 Canvas with Floating HUD & Drag-Drop Upload */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(true);
+                }}
+                onDragLeave={() => setIsDraggingFile(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && file.type.startsWith("image/")) {
+                    setDroppedFile(file);
+                    setNewVolumeOpen(true);
+                  }
+                }}
+                className={`rounded-2xl p-2 bg-[#FDF4E3]/15 border shadow-2xl transition ${
+                  isDraggingFile
+                    ? "border-[#40E0D0] ring-2 ring-[#40E0D0]/50"
+                    : "border-[#FDF4E3]/30"
+                }`}
+              >
+                <div
+                  ref={canvasRef}
+                  onClick={handleCanvasClick}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerLeave={handleCanvasPointerUp}
+                  className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#075B57] select-none cursor-crosshair"
+                >
+                  {activeHero?.image_url ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={activeHero.image_url}
+                      alt={volumeLabel}
+                      draggable={false}
+                      className="w-full h-full object-cover pointer-events-none"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-sm font-mono text-[#FDF4E3]/60">
+                      <Upload className="w-6 h-6 text-[#40E0D0]" />
+                      <span>Drop or upload a 16:9 panoramic mural to begin placing beacons.</span>
+                    </div>
+                  )}
+
+                  {/* Optional Rule-of-Thirds Composition Grid */}
+                  {showGrid && (
+                    <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                      {Array.from({ length: 9 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="border border-[#FDF4E3]/20"
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Floating Top-Left Active Placement Context Pill */}
+                  {selectedStory && (
+                    <div
+                      data-hud="true"
+                      className="absolute top-3 left-3 z-20 max-w-[72%] inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#054A47]/88 backdrop-blur-md border border-[#40E0D0]/35 text-[11px] font-mono text-[#FDF4E3] shadow-lg"
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          selectedPin
+                            ? "bg-[#40E0D0]"
+                            : "bg-[#FFB703] animate-pulse"
+                        }`}
+                      />
+                      <span className="truncate">
+                        {selectedPin ? "Editing" : "Click mural to place"}{" "}
+                        <strong className="text-[#FFB703]">
+                          #{selectedStoryIndex + 1}
+                        </strong>{" "}
+                        {selectedStory.title}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Floating Top-Right Canvas View Controls */}
+                  <div
+                    data-hud="true"
+                    className="absolute top-3 right-3 z-20 flex items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowGrid((v) => !v)}
+                      title="Toggle composition grid"
+                      className={`p-1.5 rounded-lg backdrop-blur-md border text-xs transition cursor-pointer ${
+                        showGrid
+                          ? "bg-[#40E0D0] text-[#054A47] border-[#40E0D0]"
+                          : "bg-[#054A47]/80 text-[#FDF4E3]/80 border-[#FDF4E3]/20 hover:border-[#40E0D0]"
+                      }`}
+                    >
+                      <Grid3X3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPins((v) => !v)}
+                      title={showPins ? "Hide beacon pins" : "Show beacon pins"}
+                      className={`p-1.5 rounded-lg backdrop-blur-md border text-xs transition cursor-pointer ${
+                        !showPins
+                          ? "bg-[#FFB703] text-[#054A47] border-[#FFB703]"
+                          : "bg-[#054A47]/80 text-[#FDF4E3]/80 border-[#FDF4E3]/20 hover:border-[#40E0D0]"
+                      }`}
+                    >
+                      {showPins ? (
+                        <Eye className="w-3.5 h-3.5" />
+                      ) : (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Drag-and-Drop Overlay */}
+                  {isDraggingFile && (
+                    <div className="absolute inset-0 z-30 bg-[#054A47]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2 border-2 border-dashed border-[#40E0D0] rounded-xl">
+                      <Upload className="w-8 h-8 text-[#40E0D0]" />
+                      <span className="text-sm font-mono font-semibold text-[#FDF4E3]">
+                        Drop image to upload as new Volume mural
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Draggable Beacon Pins */}
+                  {showPins &&
+                    stories.map((story, idx) => {
+                      const pin = beacons[story.id];
+                      if (!pin) return null;
+                      const isSelected = selectedStoryId === story.id;
+                      return (
+                        <button
+                          key={story.id}
+                          type="button"
+                          data-pin="true"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelectedStoryId(story.id);
+                            draggingStoryRef.current = story.id;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedStoryId(story.id);
+                          }}
+                          style={{
+                            left: `${pin.x * 100}%`,
+                            top: `${pin.y * 100}%`,
+                          }}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 group cursor-grab active:cursor-grabbing ${
+                            isSelected ? "z-20" : "z-10"
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="pointer-events-none absolute -inset-2 rounded-full border-2 border-[#FFB703]/70 animate-ping" />
+                          )}
+                          <span
+                            className={`relative flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-mono font-bold shadow-lg border-2 transition-transform ${
+                              isSelected
+                                ? "bg-[#FFB703] text-[#054A47] border-[#FDF8EE] scale-125"
+                                : "bg-[#096E69]/92 text-[#FDF4E3] border-[#40E0D0] hover:scale-110"
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-9 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#054A47]/95 border border-[#40E0D0]/40 text-[10px] font-mono text-[#FDF4E3] opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                            {story.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Collapsible Creative Director Prompt Studio */}
+              <div className="rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 overflow-hidden shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#064E4B]/60 border-b border-[#40E0D0]/15">
+                  <button
+                    type="button"
+                    onClick={() => setPromptOpen((v) => !v)}
+                    className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#FFB703] cursor-pointer"
+                  >
+                    {promptOpen ? (
+                      <ChevronUp className="w-4 h-4 text-[#40E0D0]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#40E0D0]" />
+                    )}
+                    <span>Creative Director Prompt Studio</span>
+                  </button>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "unplaced" as const, label: `Unplaced (${unplacedCount})` },
+                        { id: "mapped" as const, label: `On Mural (${mappedCount})` },
+                        { id: "all" as const, label: `All (${stories.length})` },
+                      ] as const
+                    ).map((sc) => (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => handleRefreshPrompt(sc.id)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer ${
+                          promptScope === sc.id
+                            ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                            : "bg-[#054A47] text-[#FDF4E3]/70 hover:text-[#FDF4E3] border border-[#40E0D0]/15"
+                        }`}
+                      >
+                        {sc.label}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={handleCopyPrompt}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0E8B85] border border-[#40E0D0]/35 text-xs font-mono hover:border-[#40E0D0] cursor-pointer ml-1"
+                    >
+                      {copiedPrompt ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#40E0D0]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Prompt</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {promptOpen && (
+                  <div className="p-4 space-y-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {VIBE_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleRefreshPrompt(promptScope, preset)}
+                          className="px-2.5 py-1 rounded-lg border border-dashed border-[#40E0D0]/30 bg-[#064E4B]/60 hover:border-[#40E0D0] text-[10px] font-mono text-[#FDF4E3]/75 hover:text-[#40E0D0] transition cursor-pointer"
+                        >
+                          + {preset}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={customVibe}
+                        onChange={(e) => setCustomVibe(e.target.value)}
+                        placeholder="Optional custom world theme (e.g. 'Sunlit Venetian canal workshop')..."
+                        className="flex-1 px-3 py-1.5 rounded-xl bg-[#054A47] border border-[#40E0D0]/25 text-xs text-[#FDF4E3] placeholder:text-[#FDF4E3]/45 focus:outline-none focus:border-[#40E0D0]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRefreshPrompt()}
+                        className="px-3.5 py-1.5 rounded-xl border border-[#40E0D0]/35 bg-[#0E8B85]/80 text-xs font-mono hover:border-[#40E0D0] cursor-pointer transition"
+                      >
+                        Rebuild
+                      </button>
+                    </div>
+
+                    <textarea
+                      value={promptText}
+                      onChange={(e) => setPromptText(e.target.value)}
+                      rows={5}
+                      className="w-full p-3 rounded-xl bg-[#054A47] border border-[#40E0D0]/20 text-xs font-mono text-[#FDF4E3]/85 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                    />
                   </div>
                 )}
               </div>
+            </div>
 
-              {selectedPin && (
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-mono text-[#FDF4E3]/75">Zoom</span>
-                  <input
-                    type="range"
-                    min={1.4}
-                    max={2.6}
-                    step={0.05}
-                    value={selectedPin.zoom}
-                    onChange={(e) => {
-                      const z = Number(e.target.value);
-                      setBeacons((prev) => ({
-                        ...prev,
-                        [selectedStory.id]: {
-                          ...selectedPin,
-                          zoom: z,
-                          source: "manual",
-                        },
-                      }));
-                    }}
-                    className="flex-1 accent-[#40E0D0]"
-                  />
-                  <span className="text-xs font-mono w-10 text-right">
-                    {selectedPin.zoom.toFixed(2)}×
-                  </span>
+            {/* Right 4 Cols: Compact Clippings Navigator + Tabbed Inspector */}
+            <div className="lg:col-span-4 space-y-5">
+              {/* 1. Searchable Clippings Navigator */}
+              <div className="rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 overflow-hidden shadow-lg">
+                <div className="p-3.5 border-b border-[#40E0D0]/15 bg-[#064E4B]/55 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
+                      Clippings ({stories.length})
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: "all" as const, label: `All (${stories.length})` },
+                          { id: "mapped" as const, label: `On Mural (${mappedCount})` },
+                          { id: "unplaced" as const, label: `Unplaced (${unplacedCount})` },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setClippingFilter(tab.id)}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer ${
+                            clippingFilter === tab.id
+                              ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                              : "bg-[#054A47] text-[#FDF4E3]/70 hover:text-[#FDF4E3] border border-[#40E0D0]/15"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#40E0D0]/65 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={clippingSearch}
+                      onChange={(e) => setClippingSearch(e.target.value)}
+                      placeholder="Filter clippings by title or repo..."
+                      className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                    />
+                    {clippingSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setClippingSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#FDF4E3]/50 hover:text-[#FDF4E3] cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-2.5 space-y-1.5 max-h-[290px] overflow-y-auto">
+                  {visibleStories.length === 0 ? (
+                    <div className="py-8 text-center text-xs font-mono text-[#FDF4E3]/55">
+                      No clippings match this filter.
+                    </div>
+                  ) : (
+                    visibleStories.map(({ story, idx, pin }) => {
+                      const isSelected = selectedStoryId === story.id;
+                      return (
+                        <div
+                          key={story.id}
+                          className={`w-full px-2.5 py-2 rounded-xl border transition flex items-start gap-2.5 ${
+                            isSelected
+                              ? "bg-[#0E8B85] border-[#40E0D0] text-[#FDF4E3] shadow-sm"
+                              : "bg-[#064E4B]/70 border-[#40E0D0]/12 text-[#FDF4E3]/80 hover:border-[#40E0D0]/40"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStoryId(story.id)}
+                            className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <span
+                              className={`mt-0.5 flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
+                                pin
+                                  ? "bg-[#FFB703] text-[#054A47]"
+                                  : "bg-[#054A47] text-[#FDF4E3]/50 border border-[#FDF4E3]/25"
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-medium truncate">
+                                {story.title}
+                              </div>
+                              <div className="text-[10px] font-mono text-[#FDF4E3]/60 flex items-center gap-1.5 mt-0.5">
+                                <span className="truncate max-w-[110px]">
+                                  {story.repo_name}
+                                </span>
+                                <span>·</span>
+                                {pin ? (
+                                  <span className="text-[#40E0D0] inline-flex items-center gap-0.5">
+                                    <Crosshair className="w-2.5 h-2.5" />
+                                    {pin.source}
+                                  </span>
+                                ) : (
+                                  <span className="text-[#FFB703]/85">unplaced</span>
+                                )}
+                                <span>·</span>
+                                <span
+                                  className={
+                                    story.title_ar ? "text-emerald-300" : "text-rose-200"
+                                  }
+                                >
+                                  {story.title_ar ? "AR ✓" : "AR —"}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                          {pin && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePin(story.id)}
+                              title="Remove beacon from this mural"
+                              className="p-1 rounded-md text-[#FDF4E3]/45 hover:text-rose-200 hover:bg-rose-400/15 transition cursor-pointer shrink-0"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* 2. Tabbed Selected Clipping Inspector (Beacon & Crop | Bilingual Copy) */}
+              {selectedStory && (
+                <div className="rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 overflow-hidden shadow-lg">
+                  {/* Inspector Tab Bar + Safe Delete Action */}
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-[#064E4B]/60 border-b border-[#40E0D0]/15">
+                    <div className="flex items-center gap-1 bg-[#054A47] p-0.5 rounded-xl border border-[#40E0D0]/20 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setInspectorTab("beacon")}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
+                          inspectorTab === "beacon"
+                            ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                            : "text-[#FDF4E3]/75 hover:text-[#FDF4E3]"
+                        }`}
+                      >
+                        <Crosshair className="w-3.5 h-3.5" />
+                        <span>Beacon &amp; Crop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInspectorTab("copy")}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-mono transition cursor-pointer ${
+                          inspectorTab === "copy"
+                            ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                            : "text-[#FDF4E3]/75 hover:text-[#FDF4E3]"
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Copy (EN+AR)</span>
+                        {isCopyDirty && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#FFB703]" />
+                        )}
+                      </button>
+                    </div>
+
+                    {confirmDeleteId === selectedStory.id ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteStory(selectedStory.id)}
+                          disabled={Boolean(busyMessage)}
+                          className="px-2 py-1.5 rounded-lg bg-rose-500 text-white text-[10px] font-mono font-semibold hover:bg-rose-400 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-1.5 py-1.5 rounded-lg bg-[#054A47] text-[10px] font-mono text-[#FDF4E3]/70 hover:text-[#FDF4E3] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(selectedStory.id)}
+                        title="Delete this clipping permanently"
+                        className="p-2 rounded-xl border border-[#40E0D0]/15 bg-[#054A47] text-[#FDF4E3]/55 hover:text-rose-200 hover:border-rose-300/45 transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* TAB 1: Beacon & Zoom Crop */}
+                  {inspectorTab === "beacon" ? (
+                    <div className="p-4 space-y-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono text-[#FDF4E3]/75 truncate">
+                          #{selectedStoryIndex + 1} · {selectedStory.repo_name}
+                        </span>
+                        {selectedPin ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePin(selectedStory.id)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-400/15 border border-rose-300/35 text-[10px] font-mono text-rose-200 hover:bg-rose-400/25 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Unpin</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBeacons((prev) => ({
+                                ...prev,
+                                [selectedStory.id]: { ...DEFAULT_PIN },
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#40E0D0]/15 border border-[#40E0D0]/35 text-[10px] font-mono text-[#40E0D0] hover:bg-[#40E0D0]/25 cursor-pointer"
+                          >
+                            <MapPin className="w-3 h-3" />
+                            <span>Drop at Center</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Zoom Crop Preview Window */}
+                      <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#FDF4E3]/25 bg-[#054A47]">
+                        {selectedPin && activeHero?.image_url ? (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={activeHero.image_url}
+                              alt={selectedStory.title}
+                              className="w-full h-full object-cover transition-transform duration-150"
+                              style={{
+                                transformOrigin: `${selectedPin.x * 100}% ${selectedPin.y * 100}%`,
+                                transform: `scale(${selectedPin.zoom})`,
+                              }}
+                            />
+                            {/* Subtle center framing reticle */}
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                              <div className="w-6 h-6 rounded-full border border-[#FFB703]/70 flex items-center justify-center">
+                                <span className="w-1 h-1 rounded-full bg-[#FFB703]" />
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-xs font-mono text-[#FDF4E3]/55 px-5 text-center">
+                            <Crosshair className="w-5 h-5 text-[#40E0D0]/60" />
+                            <span>
+                              Click anywhere on the mural to place a beacon for &ldquo;{selectedStory.title}&rdquo;
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {selectedPin && (
+                        <>
+                          {/* Zoom Slider + Quick Presets */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono text-[#FDF4E3]/75">
+                              <span>Camera Zoom</span>
+                              <span className="text-[#40E0D0] font-semibold">
+                                {selectedPin.zoom.toFixed(2)}×
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={1.4}
+                              max={2.6}
+                              step={0.05}
+                              value={selectedPin.zoom}
+                              onChange={(e) => {
+                                const z = Number(e.target.value);
+                                setBeacons((prev) => ({
+                                  ...prev,
+                                  [selectedStory.id]: {
+                                    ...selectedPin,
+                                    zoom: z,
+                                    source: "manual",
+                                  },
+                                }));
+                              }}
+                              className="w-full accent-[#40E0D0]"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              {[1.6, 2.0, 2.4].map((presetZoom) => (
+                                <button
+                                  key={presetZoom}
+                                  type="button"
+                                  onClick={() =>
+                                    setBeacons((prev) => ({
+                                      ...prev,
+                                      [selectedStory.id]: {
+                                        ...selectedPin,
+                                        zoom: presetZoom,
+                                        source: "manual",
+                                      },
+                                    }))
+                                  }
+                                  className={`flex-1 py-1 rounded-lg text-[10px] font-mono border transition cursor-pointer ${
+                                    Math.abs(selectedPin.zoom - presetZoom) < 0.04
+                                      ? "bg-[#40E0D0]/20 border-[#40E0D0] text-[#40E0D0]"
+                                      : "bg-[#054A47] border-[#40E0D0]/15 text-[#FDF4E3]/70 hover:border-[#40E0D0]/40"
+                                  }`}
+                                >
+                                  {presetZoom.toFixed(1)}×
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Precision Nudge Controls */}
+                          <div className="flex items-center justify-between pt-2 border-t border-[#40E0D0]/15">
+                            <span className="text-[10px] font-mono text-[#FDF4E3]/65">
+                              x:{selectedPin.x.toFixed(2)} · y:{selectedPin.y.toFixed(2)} ({selectedPin.source})
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => nudgePin(selectedStory.id, -0.015, 0)}
+                                className="p-1 rounded bg-[#054A47] border border-[#40E0D0]/20 hover:border-[#40E0D0] cursor-pointer"
+                                title="Nudge left"
+                              >
+                                <ArrowLeft className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudgePin(selectedStory.id, 0, -0.015)}
+                                className="p-1 rounded bg-[#054A47] border border-[#40E0D0]/20 hover:border-[#40E0D0] cursor-pointer"
+                                title="Nudge up"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudgePin(selectedStory.id, 0, 0.015)}
+                                className="p-1 rounded bg-[#054A47] border border-[#40E0D0]/20 hover:border-[#40E0D0] cursor-pointer"
+                                title="Nudge down"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => nudgePin(selectedStory.id, 0.015, 0)}
+                                className="p-1 rounded bg-[#054A47] border border-[#40E0D0]/20 hover:border-[#40E0D0] cursor-pointer"
+                                title="Nudge right"
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    /* TAB 2: Bilingual Copy Editor (EN / AR Sub-Tabs) */
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1 bg-[#054A47] p-0.5 rounded-lg border border-[#40E0D0]/20">
+                          <button
+                            type="button"
+                            onClick={() => setCopyLangTab("en")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                              copyLangTab === "en"
+                                ? "bg-[#0E8B85] text-[#FDF4E3] font-semibold"
+                                : "text-[#FDF4E3]/65 hover:text-[#FDF4E3]"
+                            }`}
+                          >
+                            English
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCopyLangTab("ar")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-arabic transition cursor-pointer ${
+                              copyLangTab === "ar"
+                                ? "bg-[#0E8B85] text-[#FFB703] font-semibold"
+                                : "text-[#FDF4E3]/65 hover:text-[#FDF4E3]"
+                            }`}
+                          >
+                            العربية
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleNormalizeStory(selectedStory.id)}
+                          disabled={Boolean(busyMessage)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#FFB703]/45 bg-[#0E8B85]/80 hover:border-[#FFB703] text-[11px] font-mono text-[#FDF4E3] cursor-pointer disabled:opacity-50"
+                        >
+                          <Languages className="w-3 h-3 text-[#FFB703]" />
+                          <span>Analyze &amp; Translate</span>
+                        </button>
+                      </div>
+
+                      {copyLangTab === "en" ? (
+                        <div className="space-y-2.5">
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
+                              Project Name (EN)
+                            </label>
+                            <input
+                              type="text"
+                              value={editProjectEn}
+                              onChange={(e) => setEditProjectEn(e.target.value)}
+                              placeholder="e.g. EMAD Defense Systems"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
+                              Project Tagline (EN)
+                            </label>
+                            <input
+                              type="text"
+                              value={editTaglineEn}
+                              onChange={(e) => setEditTaglineEn(e.target.value)}
+                              placeholder="1-line description of what this project is..."
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-[10px] font-mono uppercase text-[#FDF4E3]/65">
+                                Headline (EN)
+                              </label>
+                              <span
+                                className={`text-[10px] font-mono ${
+                                  editTitleEn.length > 58
+                                    ? "text-rose-300"
+                                    : "text-[#FDF4E3]/50"
+                                }`}
+                              >
+                                {editTitleEn.length}/58
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              value={editTitleEn}
+                              onChange={(e) => setEditTitleEn(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
+                              2-Sentence Story (EN)
+                            </label>
+                            <textarea
+                              rows={4}
+                              value={editExplEn}
+                              onChange={(e) => setEditExplEn(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
+                              Highlights (EN, 1 per line)
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={editHighlightsEn}
+                              onChange={(e) => setEditHighlightsEn(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5" dir="rtl">
+                          <div>
+                            <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
+                              اسم المشروع (AR)
+                            </label>
+                            <input
+                              type="text"
+                              value={editProjectAr}
+                              onChange={(e) => setEditProjectAr(e.target.value)}
+                              placeholder="مثلاً: أنظمة عماد الدفاعية"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
+                              نبذة المشروع (AR)
+                            </label>
+                            <input
+                              type="text"
+                              value={editTaglineAr}
+                              onChange={(e) => setEditTaglineAr(e.target.value)}
+                              placeholder="سطر مختصر يشرح المشروع..."
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-[11px] font-arabic text-[#FFB703]">
+                                العنوان بالعربية
+                              </label>
+                              <span
+                                className={`text-[10px] font-mono ${
+                                  editTitleAr.length > 62
+                                    ? "text-rose-300"
+                                    : "text-[#FDF4E3]/50"
+                                }`}
+                              >
+                                {editTitleAr.length}/62
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              value={editTitleAr}
+                              onChange={(e) => setEditTitleAr(e.target.value)}
+                              placeholder="عنوان القصاصة بالعربية..."
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
+                              الوصف بالعربية
+                            </label>
+                            <textarea
+                              rows={4}
+                              value={editExplAr}
+                              onChange={(e) => setEditExplAr(e.target.value)}
+                              placeholder="شرح القصاصة بالعربية..."
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
+                              أبرز النقاط (سطر لكل نقطة)
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={editHighlightsAr}
+                              onChange={(e) => setEditHighlightsAr(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#054A47] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleSaveStoryCopy}
+                        disabled={Boolean(busyMessage)}
+                        className={`w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl font-semibold text-xs font-mono transition cursor-pointer disabled:opacity-50 ${
+                          isCopyDirty
+                            ? "bg-[#40E0D0] text-[#054A47] hover:opacity-90 shadow-md shadow-[#40E0D0]/20"
+                            : "bg-[#054A47] text-[#FDF4E3]/65 border border-[#40E0D0]/20 hover:border-[#40E0D0]/50"
+                        }`}
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{isCopyDirty ? "Save Bilingual Copy" : "Copy Saved"}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-
-          {/* Clippings List */}
-          <div className="rounded-xl border border-[#40E0D0]/25 bg-[#075B57]/70 p-4 space-y-2">
-            <div className="flex items-center justify-between pb-1">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
-                Clippings ({stories.length})
-              </span>
-              <span className="text-[10px] font-mono text-[#FDF4E3]/60">
-                {Object.keys(beacons).length} mapped
-              </span>
-            </div>
-
-            <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
-              {stories.map((story, idx) => {
-                const pin = beacons[story.id];
-                const isSelected = selectedStoryId === story.id;
-                return (
-                  <button
-                    key={story.id}
-                    type="button"
-                    onClick={() => setSelectedStoryId(story.id)}
-                    className={`w-full text-left px-3 py-2 rounded-lg border transition flex items-start gap-2.5 cursor-pointer ${
-                      isSelected
-                        ? "bg-[#0E8B85] border-[#40E0D0] text-[#FDF4E3]"
-                        : "bg-[#064E4B]/70 border-[#40E0D0]/15 text-[#FDF4E3]/80 hover:border-[#40E0D0]/40"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
-                        pin
-                          ? "bg-[#FFB703] text-[#054A47]"
-                          : "bg-[#075B57] text-[#FDF4E3]/50 border border-[#FDF4E3]/25"
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium truncate">{story.title}</div>
-                      <div className="text-[10px] font-mono text-[#FDF4E3]/60 flex items-center gap-1.5">
-                        <span>{story.repo_name}</span>
-                        <span>·</span>
-                        {pin ? (
-                          <span className="text-[#40E0D0] inline-flex items-center gap-0.5">
-                            <Crosshair className="w-2.5 h-2.5" />
-                            {pin.source}
-                          </span>
-                        ) : (
-                          <span className="text-amber-200">unplaced</span>
-                        )}
-                        <span>·</span>
-                        <span className={story.title_ar ? "text-emerald-300" : "text-rose-200"}>
-                          {story.title_ar ? "AR ✓" : "AR —"}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
           </div>
-
-          {/* Bilingual Content Editor (EN + AR) for Selected Clipping */}
-          {selectedStory && (
-            <div className="rounded-xl border border-[#40E0D0]/25 bg-[#075B57]/70 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#40E0D0]">
-                  Bilingual Copy (EN + AR)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleNormalizeStory(selectedStory.id)}
-                  disabled={Boolean(busyMessage)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#FFB703]/45 bg-[#0E8B85]/80 hover:border-[#FFB703] text-[11px] font-mono text-[#FDF4E3] cursor-pointer disabled:opacity-50"
-                >
-                  <Languages className="w-3 h-3 text-[#FFB703]" />
-                  <span>Analyze Repo &amp; Translate</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65 mb-1">
-                    Project (EN)
-                  </label>
-                  <input
-                    type="text"
-                    value={editProjectEn}
-                    onChange={(e) => setEditProjectEn(e.target.value)}
-                    placeholder="e.g. EMAD"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
-                  />
-                </div>
-                <div dir="rtl">
-                  <label className="block text-[11px] font-arabic text-[#FFB703] mb-1">
-                    المشروع (AR)
-                  </label>
-                  <input
-                    type="text"
-                    value={editProjectAr}
-                    onChange={(e) => setEditProjectAr(e.target.value)}
-                    placeholder="مثلاً: عماد"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
-                  Project Tagline (EN)
-                </label>
-                <input
-                  type="text"
-                  value={editTaglineEn}
-                  onChange={(e) => setEditTaglineEn(e.target.value)}
-                  placeholder="1-line description of what this project is..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
-                  English Title
-                </label>
-                <input
-                  type="text"
-                  value={editTitleEn}
-                  onChange={(e) => setEditTitleEn(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3] focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
-                  English Explanation
-                </label>
-                <textarea
-                  rows={3}
-                  value={editExplEn}
-                  onChange={(e) => setEditExplEn(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[10px] font-mono uppercase text-[#FDF4E3]/65">
-                  Highlights (EN, 1 per line)
-                </label>
-                <textarea
-                  rows={3}
-                  value={editHighlightsEn}
-                  onChange={(e) => setEditHighlightsEn(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
-                />
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-[#40E0D0]/15" dir="rtl">
-                <label className="block text-[11px] font-arabic text-[#FFB703]">
-                  نبذة المشروع (AR)
-                </label>
-                <input
-                  type="text"
-                  value={editTaglineAr}
-                  onChange={(e) => setEditTaglineAr(e.target.value)}
-                  placeholder="سطر مختصر يشرح المشروع..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[11px] font-arabic text-[#FFB703]">
-                  العنوان بالعربية
-                </label>
-                <input
-                  type="text"
-                  value={editTitleAr}
-                  onChange={(e) => setEditTitleAr(e.target.value)}
-                  placeholder="عنوان القصاصة بالعربية..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3] placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[11px] font-arabic text-[#FFB703]">
-                  الوصف بالعربية
-                </label>
-                <textarea
-                  rows={3}
-                  value={editExplAr}
-                  onChange={(e) => setEditExplAr(e.target.value)}
-                  placeholder="شرح القصاصة بالعربية..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed placeholder:text-[#FDF4E3]/40 focus:outline-none focus:border-[#40E0D0]"
-                />
-                <label className="block text-[11px] font-arabic text-[#FFB703]">
-                  أبرز النقاط (سطر لكل نقطة)
-                </label>
-                <textarea
-                  rows={3}
-                  value={editHighlightsAr}
-                  onChange={(e) => setEditHighlightsAr(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#064E4B] border border-[#40E0D0]/20 text-xs font-arabic text-[#FDF4E3]/90 leading-relaxed focus:outline-none focus:border-[#40E0D0]"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveStoryCopy}
-                disabled={Boolean(busyMessage)}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>Save Bilingual Copy</span>
-              </button>
-            </div>
-          )}
         </div>
-      </div>
+      )}
+
+      {/* 3-Step New Volume Wizard */}
+      <NewVolumeModal
+        open={newVolumeOpen}
+        stories={stories}
+        heroes={heroes}
+        initialFile={droppedFile}
+        onClose={() => {
+          setNewVolumeOpen(false);
+          setDroppedFile(null);
+        }}
+        onCreated={(hero, storage, locatorProvider) => {
+          setHeroes((prev) => [hero, ...prev]);
+          syncHeroIntoEditor(hero);
+          showToast(
+            `Created ${hero.volume_label || `Vol. ${hero.version}`} (${storage}) · Beacons via ${locatorProvider}`
+          );
+        }}
+      />
     </div>
   );
 }

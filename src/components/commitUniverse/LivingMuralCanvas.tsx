@@ -131,6 +131,8 @@ export default function LivingMuralCanvas({
 
   const storyRegions = useMemo(() => {
     const map = new Map<string, MuralRegion>();
+    const fallbackEntries: Array<{ id: string; x: number; y: number; zoom: number }> = [];
+
     stories.forEach((s, idx) => {
       const saved = beacons?.[s.id];
       if (saved) {
@@ -140,9 +142,44 @@ export default function LivingMuralCanvas({
           zoom: saved.zoom,
         });
       } else if (!hasPersistedBeacons) {
-        map.set(s.id, inferFallbackMuralRegion(s, idx, stories.length));
+        const reg = inferFallbackMuralRegion(s, idx, stories.length);
+        fallbackEntries.push({ id: s.id, ...reg });
       }
     });
+
+    // Guarantee fallback beacons on legacy volumes never stack/overlap
+    if (fallbackEntries.length > 1) {
+      const minDist = 0.095;
+      for (let pass = 0; pass < 10; pass++) {
+        for (let i = 0; i < fallbackEntries.length; i++) {
+          for (let j = i + 1; j < fallbackEntries.length; j++) {
+            const a = fallbackEntries[i];
+            const b = fallbackEntries[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let dist = Math.hypot(dx, dy);
+            if (dist < minDist) {
+              if (dist < 0.0001) {
+                dx = 0.015;
+                dy = 0.008;
+                dist = Math.hypot(dx, dy);
+              }
+              const push = (minDist - dist) * 0.52;
+              const ux = dx / dist;
+              const uy = dy / dist;
+              a.x = Math.max(-0.42, Math.min(0.42, a.x - ux * push));
+              a.y = Math.max(-0.4, Math.min(0.4, a.y - uy * push));
+              b.x = Math.max(-0.42, Math.min(0.42, b.x + ux * push));
+              b.y = Math.max(-0.4, Math.min(0.4, b.y + uy * push));
+            }
+          }
+        }
+      }
+    }
+
+    for (const entry of fallbackEntries) {
+      map.set(entry.id, { x: entry.x, y: entry.y, zoom: entry.zoom });
+    }
     return map;
   }, [stories, beacons, hasPersistedBeacons]);
 

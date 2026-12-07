@@ -2,6 +2,11 @@ import "server-only";
 
 import { DatabaseNotConfiguredError, getDbOrNull } from "./db";
 import { sanitizeSceneSpec, type CommitSceneSpec } from "./commitSceneTypes";
+import {
+  DEFAULT_REPO_POLICY,
+  sanitizeRepoFetchPolicy,
+  type RepoFetchPolicy,
+} from "./repoSources";
 import type {
   BeaconMap,
   CommitStory,
@@ -502,6 +507,15 @@ export async function createHeroVolumeSnapshot(input: {
       created_at::text
   `;
 
+  if (row?.id && input.stories.length > 0) {
+    const ids = input.stories.map((s) => s.id);
+    await db`
+      UPDATE commit_stories
+      SET volume_id = ${row.id}::uuid
+      WHERE id = ANY(${ids}::uuid[])
+    `;
+  }
+
   return mapHeroRow(row);
 }
 
@@ -630,12 +644,240 @@ export async function updateCommitStoryContent(
   return row ? mapStoryRow(row) : null;
 }
 
+export async function deleteCommitStory(storyId: string): Promise<boolean> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  let deleted = false;
+  await db.begin(async (tx) => {
+    const sql = tx as unknown as typeof db;
+    await sql`
+      UPDATE hero_snapshots
+      SET beacons = beacons - ${storyId}
+      WHERE beacons ? ${storyId}
+    `;
+    const rows = await sql<Array<{ id: string }>>`
+      DELETE FROM commit_stories
+      WHERE id = ${storyId}::uuid
+      RETURNING id::text
+    `;
+    deleted = rows.length > 0;
+  });
+  return deleted;
+}
+
+interface RawRepoPolicyRow {
+  mode: string;
+  included_repos: string[] | null;
+  excluded_repos: string[] | null;
+  include_private: boolean;
+  include_forks: boolean;
+  include_archived: boolean;
+  pattern_rules: unknown;
+  updated_at: string;
+}
+
+async function ensureRepoPolicyTable() {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+  await db`
+    CREATE TABLE IF NOT EXISTS clippings_repo_policy (
+      key TEXT PRIMARY KEY,
+      mode TEXT NOT NULL DEFAULT 'exclude_selected',
+      included_repos TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+      excluded_repos TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+      include_private BOOLEAN NOT NULL DEFAULT FALSE,
+      include_forks BOOLEAN NOT NULL DEFAULT FALSE,
+      include_archived BOOLEAN NOT NULL DEFAULT FALSE,
+      pattern_rules JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+}
+
+export async function getRepoFetchPolicy(): Promise<RepoFetchPolicy> {
+  const db = getDbOrNull();
+  if (!db) return { ...DEFAULT_REPO_POLICY };
+
+  try {
+    const [row] = await db<RawRepoPolicyRow[]>`
+      SELECT
+        mode,
+        included_repos,
+        excluded_repos,
+        include_private,
+        include_forks,
+        include_archived,
+        pattern_rules,
+        updated_at::text
+      FROM clippings_repo_policy
+      WHERE key = 'github_account'
+      LIMIT 1
+    `;
+    if (!row) return { ...DEFAULT_REPO_POLICY };
+    return sanitizeRepoFetchPolicy({
+      ...row,
+      pattern_rules: parseJsonField(row.pattern_rules, []),
+    });
+  } catch (error) {
+    if (isMissingSchemaError(error)) {
+      return { ...DEFAULT_REPO_POLICY };
+    }
+    console.error("getRepoFetchPolicy failed:", error);
+    return { ...DEFAULT_REPO_POLICY };
+  }
+}
+
+export async function saveRepoFetchPolicy(
+  input: unknown
+): Promise<RepoFetchPolicy> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const clean = sanitizeRepoFetchPolicy(input);
+  await ensureRepoPolicyTable();
+
+  const [row] = await db<RawRepoPolicyRow[]>`
+    INSERT INTO clippings_repo_policy (
+      key,
+      mode,
+      included_repos,
+      excluded_repos,
+      include_private,
+      include_forks,
+      include_archived,
+      pattern_rules,
+      updated_at
+    ) VALUES (
+      'github_account',
+      ${clean.mode},
+      ${clean.included_repos},
+      ${clean.excluded_repos},
+      ${clean.include_private},
+      ${clean.include_forks},
+      ${clean.include_archived},
+      ${JSON.stringify(clean.pattern_rules)}::jsonb,
+      NOW()
+    )
+    ON CONFLICT (key) DO UPDATE SET
+      mode = EXCLUDED.mode,
+      included_repos = EXCLUDED.included_repos,
+      excluded_repos = EXCLUDED.excluded_repos,
+      include_private = EXCLUDED.include_private,
+      include_forks = EXCLUDED.include_forks,
+      include_archived = EXCLUDED.include_archived,
+      pattern_rules = EXCLUDED.pattern_rules,
+      updated_at = NOW()
+    RETURNING
+      mode,
+      included_repos,
+      excluded_repos,
+      include_private,
+      include_forks,
+      include_archived,
+      pattern_rules,
+      updated_at::text
+  `;
+
+  return sanitizeRepoFetchPolicy({
+    ...row,
+    pattern_rules: parseJsonField(row?.pattern_rules, []),
+  });
+}
+
+export interface RepoActivityStat {
+  repo_key: string;
+  story_count: number;
+  raw_commit_count: number;
+  latest_story_at: string | null;
+  is_private: boolean;
+}
+
+export async function getRepoActivityStats(): Promise<RepoActivityStat[]> {
+  const db = getDbOrNull();
+  if (!db) return [];
+
+  try {
+    const [storyRows, commitRows] = await Promise.all([
+      db<
+        Array<{
+          repo_name: string;
+          story_count: number;
+          latest_story_at: string | null;
+          is_private: boolean;
+        }>
+      >`
+        SELECT
+          repo_name,
+          COUNT(*)::int AS story_count,
+          MAX(committed_at)::text AS latest_story_at,
+          BOOL_OR(is_private) AS is_private
+        FROM commit_stories
+        GROUP BY repo_name
+      `,
+      db<
+        Array<{
+          repo_full_name: string;
+          raw_commit_count: number;
+          is_private: boolean;
+        }>
+      >`
+        SELECT
+          repo_full_name,
+          COUNT(*)::int AS raw_commit_count,
+          BOOL_OR(is_private) AS is_private
+        FROM raw_commits
+        GROUP BY repo_full_name
+      `,
+    ]);
+
+    const map = new Map<string, RepoActivityStat>();
+    for (const s of storyRows) {
+      const key = s.repo_name.trim().toLowerCase();
+      if (!key) continue;
+      map.set(key, {
+        repo_key: s.repo_name.trim(),
+        story_count: s.story_count,
+        raw_commit_count: 0,
+        latest_story_at: s.latest_story_at,
+        is_private: Boolean(s.is_private),
+      });
+    }
+
+    for (const c of commitRows) {
+      const full = c.repo_full_name.trim();
+      const shortName = full.includes("/") ? full.split("/").pop() || full : full;
+      const key = shortName.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.raw_commit_count += c.raw_commit_count;
+        existing.is_private = existing.is_private || Boolean(c.is_private);
+      } else {
+        map.set(key, {
+          repo_key: full,
+          story_count: 0,
+          raw_commit_count: c.raw_commit_count,
+          latest_story_at: null,
+          is_private: Boolean(c.is_private),
+        });
+      }
+    }
+
+    return [...map.values()];
+  } catch (error) {
+    if (isMissingSchemaError(error)) return [];
+    console.error("getRepoActivityStats failed:", error);
+    return [];
+  }
+}
+
 export interface SyncContext {
   lastSyncedAt: string | null;
   knownShas: string[];
   totalStories: number;
   latestHero: HeroSnapshot | null;
   styleAnchorUrl: string | null;
+  repoPolicy: RepoFetchPolicy;
 }
 
 export async function getStorySyncContext(): Promise<SyncContext> {
@@ -644,7 +886,7 @@ export async function getStorySyncContext(): Promise<SyncContext> {
     throw new DatabaseNotConfiguredError();
   }
 
-  const [stateRows, shaRows, countRows, heroRows, firstStoryRows] =
+  const [stateRows, shaRows, countRows, heroRows, firstStoryRows, repoPolicy] =
     await Promise.all([
       db<Array<{ last_synced_at: string }>>`
         SELECT last_synced_at::text FROM story_sync_state WHERE key = 'github_account' LIMIT 1
@@ -676,6 +918,7 @@ export async function getStorySyncContext(): Promise<SyncContext> {
       db<Array<{ image_url: string | null }>>`
         SELECT image_url FROM commit_stories WHERE image_url IS NOT NULL ORDER BY committed_at ASC LIMIT 1
       `,
+      getRepoFetchPolicy(),
     ]);
 
   const latestHeroRow = heroRows[0];
@@ -687,6 +930,7 @@ export async function getStorySyncContext(): Promise<SyncContext> {
     totalStories: countRows[0]?.count ?? 0,
     latestHero,
     styleAnchorUrl: firstStoryRows[0]?.image_url ?? null,
+    repoPolicy,
   };
 }
 

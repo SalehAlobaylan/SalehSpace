@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import {
+  deleteCommitStory,
   getAdminClippingsData,
   getStoryById,
   updateCommitStoryContent,
@@ -198,6 +199,35 @@ export async function POST(request: Request) {
         error:
           error instanceof Error ? error.message : "Failed to normalize clippings",
       },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/admin/clippings/stories
+ * Permanently removes a clipping and cleans up any beacon referencing it.
+ */
+export async function DELETE(request: Request) {
+  if (!(await isAdminAuthenticated(request))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json().catch(() => ({}))) as { storyId?: string };
+    if (!body.storyId) {
+      return NextResponse.json({ error: "storyId is required" }, { status: 400 });
+    }
+    const removed = await deleteCommitStory(body.storyId);
+    if (!removed) {
+      return NextResponse.json({ error: "Clipping not found" }, { status: 404 });
+    }
+    revalidateClippingsPages();
+    return NextResponse.json({ ok: true, storyId: body.storyId });
+  } catch (error) {
+    console.error("DELETE /api/admin/clippings/stories failed:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to delete clipping" },
       { status: 500 }
     );
   }

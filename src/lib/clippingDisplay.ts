@@ -1,4 +1,4 @@
-import type { CommitStory, StoryCategory } from "./commitStoryTypes";
+import type { CommitStory, HeroSnapshot, StoryCategory } from "./commitStoryTypes";
 
 type KnownProjectEntry = {
   en: string;
@@ -185,4 +185,48 @@ export function formatClippingsSummary(
   const sWord = storyCount === 1 ? "clipping" : "clippings";
   const pWord = projectCount === 1 ? "project" : "projects";
   return `${storyCount} ${sWord} · ${projectCount} ${pWord}`;
+}
+
+/**
+ * Returns only the clippings that belong to a specific Volume mural.
+ * Prevents newly synced commits from leaking onto older drawings as unplaced
+ * or overlapping beacons.
+ */
+export function getStoriesForVolume(
+  stories: CommitStory[],
+  hero: HeroSnapshot | null
+): CommitStory[] {
+  if (!hero) return stories;
+
+  const beaconIds = Object.keys(hero.beacons || {});
+  if (beaconIds.length > 0) {
+    const placed = stories.filter((s) => Boolean(hero.beacons[s.id]));
+    if (placed.length > 0) return placed;
+  }
+
+  const byVolumeId = stories.filter((s) => s.volume_id === hero.id);
+  if (byVolumeId.length > 0) return byVolumeId;
+
+  const landmarkTitles = new Set(
+    (hero.world_state_ledger?.landmarks || [])
+      .map((l) => l.story_title?.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  if (landmarkTitles.size > 0) {
+    const byLedger = stories.filter((s) =>
+      landmarkTitles.has(s.title.trim().toLowerCase())
+    );
+    if (byLedger.length > 0) return byLedger;
+  }
+
+  const heroCreatedMs = new Date(hero.created_at).getTime();
+  if (Number.isFinite(heroCreatedMs)) {
+    const cap = Math.max(1, hero.story_count || 8);
+    const beforeHero = stories.filter(
+      (s) => new Date(s.committed_at).getTime() <= heroCreatedMs + 60_000
+    );
+    if (beforeHero.length > 0) return beforeHero.slice(0, cap);
+  }
+
+  return stories.slice(0, Math.max(1, hero.story_count || 8));
 }

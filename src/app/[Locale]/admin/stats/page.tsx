@@ -1,9 +1,9 @@
 "use client";
 
 import { useAuth } from "@/lib/authContext";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, Sparkles } from "lucide-react";
+import { ArrowLeft, BarChart3, Bot, FolderGit2, LogOut, RefreshCw, Sparkles } from "lucide-react";
 import PinModal from "@/components/admin/pinModal";
 import { useLocale } from "@/lib/localeContext";
 
@@ -207,42 +207,56 @@ function TrendAreaChart({
 }
 
 export default function AdminStatsPage() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, logout } = useAuth();
   const { locale } = useLocale();
   const ar = locale === "ar";
   const [showPin, setShowPin] = useState(false);
+  const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30);
+  const [eventFilter, setEventFilter] = useState<"all" | "click" | "outbound" | "pageview">("all");
+  const [hideBots, setHideBots] = useState(true);
   const [stats, setStats] = useState<AdminStatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadStats = useCallback(
+    async (days: number, isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const r = await fetch(`/api/admin/stats?days=${days}`, { cache: "no-store" });
+        if (!r.ok) {
+          const b = await r.json().catch(() => ({}));
+          throw new Error(b?.error ?? `HTTP ${r.status}`);
+        }
+        const data = (await r.json()) as AdminStatsData;
+        setStats(data);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load");
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
       setLoading(false);
       return;
     }
-    let cancelled = false;
-    fetch("/api/admin/stats?days=30")
-      .then((r) =>
-        r.ok
-          ? r.json()
-          : r.json().then((b) => Promise.reject(new Error(b?.error ?? `HTTP ${r.status}`)))
-      )
-      .then((data) => {
-        if (!cancelled) {
-          setStats(data);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+    loadStats(rangeDays, false);
+  }, [isAuthenticated, rangeDays, loadStats]);
+
+  const filteredRecent = useMemo(() => {
+    return (stats?.recent ?? []).filter((row) => {
+      if (hideBots && row.is_bot) return false;
+      if (eventFilter !== "all" && row.kind !== eventFilter) return false;
+      return true;
+    });
+  }, [stats, hideBots, eventFilter]);
 
   const maxPageCount = useMemo(
     () => Math.max(1, ...(stats?.topPages ?? []).map((p) => p.count)),
@@ -284,8 +298,8 @@ export default function AdminStatsPage() {
   };
 
   const AdminNav = (
-    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-b border-[#40E0D0]/20 bg-[#096B67]/90 backdrop-blur-md">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-[#40E0D0]/20 bg-[#096B67]/92 backdrop-blur-md">
+      <div className="flex flex-wrap items-center gap-3">
         <Link
           href={`/${locale}`}
           className="inline-flex items-center gap-1.5 text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
@@ -294,20 +308,65 @@ export default function AdminStatsPage() {
           <span>{ar ? "العودة للموقع" : "Back to Site"}</span>
         </Link>
         <span className="opacity-30">|</span>
-        <nav className="flex items-center gap-1 bg-[#075B57] p-0.5 rounded-lg border border-[#40E0D0]/25">
+        <nav className="flex items-center gap-1 bg-[#075B57] p-0.5 rounded-xl border border-[#40E0D0]/25">
           <Link
             href="/admin/clippings"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#FFB703]" />
             <span>{ar ? "استوديو القصاصات" : "Clippings Studio"}</span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono bg-[#40E0D0] text-[#054A47] font-semibold">
+          <Link
+            href="/admin/clippings?tab=repos"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono text-[#FDF4E3]/80 hover:text-[#40E0D0] transition"
+          >
+            <FolderGit2 className="w-3.5 h-3.5 text-[#40E0D0]" />
+            <span>{ar ? "المستودعات" : "Repo Sources"}</span>
+          </Link>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-[#40E0D0] text-[#054A47] font-semibold shadow-sm">
             <BarChart3 className="w-3.5 h-3.5" />
             <span>{ar ? "الإحصائيات" : "Stats"}</span>
           </span>
         </nav>
       </div>
+
+      {isAuthenticated && (
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-[#075B57] p-0.5 rounded-lg border border-[#40E0D0]/25">
+            {([7, 30, 90] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setRangeDays(d)}
+                className={`px-2.5 py-1 rounded-md text-xs font-mono transition cursor-pointer ${
+                  rangeDays === d
+                    ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                    : "text-[#FDF4E3]/75 hover:text-[#FDF4E3]"
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => loadStats(rangeDays, true)}
+            disabled={refreshing}
+            title={ar ? "تحديث" : "Refresh stats"}
+            className="p-1.5 rounded-lg border border-[#40E0D0]/25 bg-[#075B57] hover:border-[#40E0D0] text-[#40E0D0] cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => logout()}
+            title={ar ? "تسجيل الخروج" : "Sign out"}
+            className="p-1.5 rounded-lg border border-[#40E0D0]/20 hover:border-rose-300 text-[#FDF4E3]/70 hover:text-rose-200 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </header>
   );
 
@@ -619,7 +678,46 @@ export default function AdminStatsPage() {
 
         {/* Recent events */}
         <section className="rounded-xl border border-[#40E0D0]/20 bg-[#075B57]/60 p-4 overflow-x-auto">
-          <h2 className="text-sm font-bold text-[#FDF4E3]/90 mb-3">{t.recent}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-bold text-[#FDF4E3]/90">
+              {t.recent} ({filteredRecent.length})
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all" as const, label: ar ? "الكل" : "All" },
+                  { id: "click" as const, label: ar ? "نقرات" : "Clicks" },
+                  { id: "outbound" as const, label: ar ? "روابط خارجية" : "Outbound" },
+                  { id: "pageview" as const, label: ar ? "زيارات" : "Pageviews" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setEventFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition cursor-pointer ${
+                    eventFilter === tab.id
+                      ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                      : "bg-[#064E4B] text-[#FDF4E3]/70 hover:text-[#FDF4E3] border border-[#40E0D0]/15"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setHideBots((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono border transition cursor-pointer ${
+                  hideBots
+                    ? "bg-[#FFB703]/15 border-[#FFB703]/45 text-[#FFB703]"
+                    : "bg-[#064E4B] border-[#40E0D0]/15 text-[#FDF4E3]/65"
+                }`}
+              >
+                <Bot className="w-3 h-3" />
+                <span>{hideBots ? (ar ? "البوتات مخفية" : "Bots Hidden") : (ar ? "إظهار البوتات" : "Showing Bots")}</span>
+              </button>
+            </div>
+          </div>
           <table className="w-full text-xs text-[#FDF4E3]/80">
             <thead>
               <tr className="text-[#FDF4E3]/50 text-left">
@@ -633,14 +731,14 @@ export default function AdminStatsPage() {
               </tr>
             </thead>
             <tbody>
-              {stats.recent.length === 0 && (
+              {filteredRecent.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-4 text-center text-[#FDF4E3]/50">
                     {t.empty}
                   </td>
                 </tr>
               )}
-              {stats.recent.map((row) => (
+              {filteredRecent.map((row) => (
                 <tr key={row.id} className="border-t border-[#40E0D0]/10">
                   <td className="py-1.5 pr-4 whitespace-nowrap text-[#FDF4E3]/55 font-mono">
                     {new Date(row.created_at).toLocaleString(ar ? "ar-SA" : "en-US", {

@@ -180,6 +180,26 @@ async function loadSyncContext(args) {
           sql`SELECT id::text, version::int, frame_type, image_url, world_state_ledger, story_count::int, latest_story_id::text, created_at::text FROM hero_snapshots ORDER BY version DESC LIMIT 1`,
           sql`SELECT image_url FROM commit_stories ORDER BY committed_at ASC LIMIT 1`,
         ]);
+        let repoPolicy = null;
+        try {
+          const [policyRow] = await sql`
+            SELECT mode, included_repos, excluded_repos, include_private, include_forks, include_archived, pattern_rules
+            FROM clippings_repo_policy
+            WHERE key = 'github_account'
+            LIMIT 1
+          `;
+          if (policyRow) {
+            repoPolicy = {
+              ...policyRow,
+              pattern_rules:
+                typeof policyRow.pattern_rules === "string"
+                  ? JSON.parse(policyRow.pattern_rules)
+                  : policyRow.pattern_rules || [],
+            };
+          }
+        } catch {
+          // clippings_repo_policy table may not be migrated yet
+        }
         const h = heroRows[0];
         return {
           lastSyncedAt: stateRows[0]?.last_synced_at ?? null,
@@ -195,6 +215,7 @@ async function loadSyncContext(args) {
               }
             : null,
           styleAnchorUrl: firstStoryRows[0]?.image_url ?? null,
+          repoPolicy,
         };
       } finally {
         await sql.end({ timeout: 5 });
@@ -353,22 +374,127 @@ async function submitIngestPayload(payload, args) {
 // 2. Account-Wide Repo & Commit Polling + Noise Filtering + Coalescing
 // ============================================================================
 
-async function fetchAccountRepos() {
-  const hasToken = Boolean(process.env.GH_ACCOUNT_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim());
-  const url = hasToken
-    ? `${GITHUB_API}/user/repos?sort=pushed&direction=desc&per_page=40&affiliation=owner`
-    : `${GITHUB_API}/users/${DEFAULT_USERNAME}/repos?sort=pushed&direction=desc&per_page=30`;
-
-  const repos = await ghFetchJson(url);
-  return repos.filter((repo) => {
-    if (repo.fork) return false;
-    if (repo.private && !INCLUDE_PRIVATE) return false;
-    return true;
-  });
+function normalizeRepoKey(raw) {
+  let clean = String(raw || "").trim().toLowerCase();
+  for (const prefix of ["https://github.com/", "http://github.com/", "github.com/"]) {
+    if (clean.startsWith(prefix)) clean = clean.slice(prefix.length);
+  }
+  if (clean.endsWith(".git")) clean = clean.slice(0, -4);
+  return clean.replace(/^\/+|\/+$/g, "");
 }
 
-async function fetchNewCommits(sinceIso, knownShasSet) {
-  const repos = await fetchAccountRepos();
+function matchesGlobPattern(value, pattern) {
+  const text = String(value || "").trim().toLowerCase();
+  const pat = String(pattern || "").trim().toLowerCase();
+  if (!pat) return false;
+  let ti = 0;
+  let pi = 0;
+  let starIdx = -1;
+  let matchIdx = 0;
+  while (ti < text.length) {
+    if (pi < pat.length && (pat[pi] === "?" || pat[pi] === text[ti])) {
+      ti++;
+      pi++;
+    } else if (pi < pat.length && pat[pi] === "*") {
+      starIdx = pi;
+      matchIdx = ti;
+      pi++;
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1;
+      matchIdx++;
+      ti = matchIdx;
+    } else {
+      return false;
+    }
+  }
+  while (pi < pat.length && pat[pi] === "*") pi++;
+  return pi === pat.length;
+}
+
+function repoMatchesEntry(repo, entry) {
+  const normEntry = normalizeRepoKey(entry);
+  if (!normEntry) return false;
+  const repoName = normalizeRepoKey(repo.name);
+  const fullName = normalizeRepoKey(repo.full_name);
+  if (normEntry.includes("/")) {
+    return fullName === normEntry || normEntry.split("/").pop() === repoName;
+  }
+  return repoName === normEntry || fullName.split("/").pop() === normEntry;
+}
+
+function evaluateRepoWithPolicy(repo, policy) {
+  const includedList = Array.isArray(policy?.included_repos) ? policy.included_repos : [];
+  const excludedList = Array.isArray(policy?.excluded_repos) ? policy.excluded_repos : [];
+  const patternRules = Array.isArray(policy?.pattern_rules) ? policy.pattern_rules : [];
+  const mode = policy?.mode === "include_only" ? "include_only" : "exclude_selected";
+  const allowPrivate = policy ? Boolean(policy.include_private) : INCLUDE_PRIVATE;
+  const allowForks = Boolean(policy?.include_forks);
+  const allowArchived = Boolean(policy?.include_archived);
+
+  if (includedList.some((e) => repoMatchesEntry(repo, e))) {
+    return { included: true, reason: "manual_include" };
+  }
+  if (excludedList.some((e) => repoMatchesEntry(repo, e))) {
+    return { included: false, reason: "manual_exclude" };
+  }
+  for (const rule of patternRules) {
+    if (!rule?.pattern) continue;
+    if (matchesGlobPattern(repo.name, rule.pattern) || matchesGlobPattern(repo.full_name, rule.pattern)) {
+      return { included: rule.action === "include", reason: `pattern:${rule.pattern}` };
+    }
+  }
+  if (repo.fork && !allowForks) return { included: false, reason: "fork_filter" };
+  if (repo.archived && !allowArchived) return { included: false, reason: "archived_filter" };
+  if (repo.private && !allowPrivate) return { included: false, reason: "private_filter" };
+  if (mode === "include_only") return { included: false, reason: "allowlist_mode" };
+  return { included: true, reason: "default_mode" };
+}
+
+async function fetchAccountRepos(repoPolicy) {
+  const hasToken = Boolean(process.env.GH_ACCOUNT_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim());
+  const url = hasToken
+    ? `${GITHUB_API}/user/repos?sort=pushed&direction=desc&per_page=100&affiliation=owner,collaborator,organization_member`
+    : `${GITHUB_API}/users/${DEFAULT_USERNAME}/repos?sort=pushed&direction=desc&per_page=100`;
+
+  const repos = await ghFetchJson(url);
+  const seenFullNames = new Set(repos.map((r) => normalizeRepoKey(r.full_name)));
+
+  // Also fetch any explicitly pinned include repos that weren't in the top 100 list
+  for (const entry of repoPolicy?.included_repos || []) {
+    const norm = normalizeRepoKey(entry);
+    if (!norm) continue;
+    const full = norm.includes("/") ? norm : `${DEFAULT_USERNAME.toLowerCase()}/${norm}`;
+    if (seenFullNames.has(full)) continue;
+    try {
+      const extra = await ghFetchJson(`${GITHUB_API}/repos/${full}`);
+      if (extra?.full_name) {
+        repos.push(extra);
+        seenFullNames.add(normalizeRepoKey(extra.full_name));
+      }
+    } catch (err) {
+      console.warn(`Pinned include repo ${full} could not be fetched: ${err.message}`);
+    }
+  }
+
+  const kept = [];
+  let excludedCount = 0;
+  for (const repo of repos) {
+    const decision = evaluateRepoWithPolicy(repo, repoPolicy);
+    if (decision.included) {
+      kept.push(repo);
+    } else {
+      excludedCount += 1;
+    }
+  }
+
+  console.log(
+    `[commit-stories] Repo policy (${repoPolicy?.mode || "exclude_selected"}): ${kept.length} included, ${excludedCount} excluded (out of ${repos.length} discovered).`
+  );
+  return kept;
+}
+
+async function fetchNewCommits(sinceIso, knownShasSet, repoPolicy) {
+  const repos = await fetchAccountRepos(repoPolicy);
   const sinceMs = new Date(sinceIso).getTime();
   const candidates = [];
   const skippedRaw = [];
@@ -1257,7 +1383,7 @@ async function main() {
   }
 
   console.log(`[commit-stories] Polling GitHub commits since ${sinceIso}...`);
-  const { candidates, skippedRaw } = await fetchNewCommits(sinceIso, knownShasSet);
+  const { candidates, skippedRaw } = await fetchNewCommits(sinceIso, knownShasSet, syncContext.repoPolicy || null);
   const sessions = coalesceIntoSessions(candidates);
 
   console.log(
