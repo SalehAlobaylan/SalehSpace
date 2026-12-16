@@ -44,6 +44,7 @@ export async function PATCH(request: Request) {
       explanation_ar?: string | null;
       highlights?: string[];
       highlights_ar?: string[];
+      is_skipped?: boolean;
     };
 
     if (!body.storyId) {
@@ -61,6 +62,7 @@ export async function PATCH(request: Request) {
       explanation_ar: body.explanation_ar,
       highlights: body.highlights,
       highlights_ar: body.highlights_ar,
+      is_skipped: body.is_skipped,
     });
 
     if (!updated) {

@@ -21,6 +21,7 @@ const MIGRATIONS = [
   "006-clippings-volumes-beacons.sql",
   "007-clippings-arabic-i18n.sql",
   "008-clippings-repo-policy.sql",
+  "009-clippings-skipped-flag.sql",
 ];
 
 async function main() {

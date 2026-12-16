@@ -129,6 +129,7 @@ interface RawStoryRow {
   render_mode: string | null;
   hero_landmark: string | null;
   volume_id?: string | null;
+  is_skipped?: boolean | null;
   committed_at: string;
   created_at: string;
 }
@@ -186,6 +187,7 @@ function mapStoryRow(row: RawStoryRow): CommitStory {
     render_mode: normalizeRenderMode(row.render_mode),
     hero_landmark: row.hero_landmark,
     volume_id: row.volume_id ?? null,
+    is_skipped: Boolean(row.is_skipped),
     committed_at: row.committed_at,
     created_at: row.created_at,
   };
@@ -251,9 +253,11 @@ export async function getPublicStoriesPayload(
           render_mode,
           hero_landmark,
           volume_id::text,
+          COALESCE(is_skipped, FALSE) AS is_skipped,
           committed_at::text,
           created_at::text
         FROM commit_stories
+        WHERE COALESCE(is_skipped, FALSE) = FALSE
         ORDER BY committed_at DESC
         LIMIT ${Math.max(1, Math.min(storyLimit, 60))}
       `,
@@ -277,7 +281,7 @@ export async function getPublicStoriesPayload(
         LIMIT ${Math.max(1, Math.min(heroLimit, 30))}
       `,
       db<Array<{ count: number }>>`
-        SELECT COUNT(*)::int AS count FROM commit_stories
+        SELECT COUNT(*)::int AS count FROM commit_stories WHERE COALESCE(is_skipped, FALSE) = FALSE
       `,
     ]);
 
@@ -330,6 +334,7 @@ export async function getAdminClippingsData(): Promise<StoriesPayload> {
         render_mode,
         hero_landmark,
         volume_id::text,
+        COALESCE(is_skipped, FALSE) AS is_skipped,
         committed_at::text,
         created_at::text
       FROM commit_stories
@@ -747,6 +752,7 @@ export async function getStoryById(storyId: string): Promise<CommitStory | null>
       render_mode,
       hero_landmark,
       volume_id::text,
+      COALESCE(is_skipped, FALSE) AS is_skipped,
       committed_at::text,
       created_at::text
     FROM commit_stories
@@ -769,6 +775,7 @@ export async function updateCommitStoryContent(
     explanation_ar?: string | null;
     highlights?: string[];
     highlights_ar?: string[];
+    is_skipped?: boolean;
   }
 ): Promise<CommitStory | null> {
   const db = getDbOrNull();
@@ -796,6 +803,8 @@ export async function updateCommitStoryContent(
     updates.highlights !== undefined ? parseStringArray(updates.highlights) : existing.highlights;
   const nextHighlightsAr =
     updates.highlights_ar !== undefined ? parseStringArray(updates.highlights_ar) : existing.highlights_ar;
+  const nextSkipped =
+    updates.is_skipped !== undefined ? Boolean(updates.is_skipped) : existing.is_skipped;
 
   const [row] = await db<RawStoryRow[]>`
     UPDATE commit_stories
@@ -809,7 +818,8 @@ export async function updateCommitStoryContent(
       title_ar = ${nextTitleAr},
       explanation_ar = ${nextExplanationAr},
       highlights = ${JSON.stringify(nextHighlights)}::jsonb,
-      highlights_ar = ${JSON.stringify(nextHighlightsAr)}::jsonb
+      highlights_ar = ${JSON.stringify(nextHighlightsAr)}::jsonb,
+      is_skipped = ${nextSkipped}
     WHERE id = ${storyId}::uuid
     RETURNING
       id::text,
@@ -836,6 +846,7 @@ export async function updateCommitStoryContent(
       render_mode,
       hero_landmark,
       volume_id::text,
+      COALESCE(is_skipped, FALSE) AS is_skipped,
       committed_at::text,
       created_at::text
   `;

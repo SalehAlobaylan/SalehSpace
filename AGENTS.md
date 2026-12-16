@@ -39,14 +39,28 @@
   1. Implement the underlying server function and register the MCP tool in `src/app/api/admin/mcp/route.ts` with strict Zod validation and MCP `annotations` (`readOnlyHint`, `idempotentHint`, `openWorldHint`, `destructiveHint`).
   2. Document the new tool and any edge-case guardrails in this section.
 - **Endpoint & Auth (`src/lib/mcpAuth.ts`):** Stateless Streamable HTTP JSON-RPC at `https://salehspace.dev/api/admin/mcp` (or `http://localhost:3000/api/admin/mcp`). Protected by a dedicated high-entropy `MCP_ADMIN_TOKEN` Bearer token (SHA-256 + `timingSafeEqual`; never falls back to `ADMIN_PIN`; fails closed with `503`/`401`), plus signed admin session cookies for browser diagnostics.
-- **Registered Admin MCP Tools (16):**
-  - **Inspect (`readOnlyHint`):** `get_clippings_overview`, `get_clipping`, `get_creative_prompt`, `get_site_stats`
-  - **Clippings Copy & Cleanup:** `normalize_clippings` (batched `limit <= 10` for Vercel timeouts), `update_clipping_copy`, `delete_clipping`, `purge_excluded_clippings` (retroactively enforces `RepoFetchPolicy` with `dryRun: true` default)
-  - **Living Mural & Volumes:** `create_volume_from_image` (draft-first, HTTPS URL or `<= 3.2 MB` base64), `replace_volume_image`, `auto_locate_beacons` (scoped, `preserveManual: true`, `dryRun`, blocks silent `fallback-spread`), `update_volume_beacons` (`mode: "merge"` default, validates story IDs, collision repulsion), `set_volume_status` (pre-flight publish checks), `delete_volume` (transactional FK cleanup + optional version compaction), `renumber_volumes` (two-pass `1..N` compaction)
+- **Registered Admin MCP Tools (17):**
+  - **Inspect (`readOnlyHint`):** `get_clippings_overview` (supports `filter`: `all` | `unassigned` | `placed` | `unplaced` | `missing_ar` | `skipped`), `get_clipping`, `get_creative_prompt` (defaults to `scope: "unassigned"`), `get_site_stats`
+  - **Clippings Copy & Cleanup:** `normalize_clippings` (batched `limit <= 10` for Vercel timeouts), `update_clipping_copy`, `set_clipping_skipped` (mark/restore low-signal clippings so they stay out of future volumes without disabling the repo), `delete_clipping`, `purge_excluded_clippings` (retroactively enforces `RepoFetchPolicy` with `dryRun: true` default)
+  - **Living Mural & Volumes:** `create_volume_from_image` (draft-first, `storyScope: "unassigned"` default, HTTPS URL or `<= 3.2 MB` base64), `replace_volume_image`, `auto_locate_beacons` (scoped, `preserveManual: true`, `dryRun`, blocks silent `fallback-spread`), `update_volume_beacons` (`mode: "merge"` default, validates story IDs, collision repulsion), `set_volume_status` (pre-flight publish checks), `delete_volume` (transactional FK cleanup + optional version compaction), `renumber_volumes` (two-pass `1..N` compaction)
   - **Sources:** `manage_repo_sources` (atomic read-modify-write policy updates)
 - **Required Safety Invariants:**
   - Validate UUIDs before Postgres `::uuid` casts; accept either `heroId` or numeric `version` on volume tools.
   - Default beacon edits to `merge` (never silently wipe existing pins) and default new volumes to `draft`.
   - Block SSRF targets (localhost, loopback, RFC1918, metadata IPs) on `imageUrl` fetches, check `VERCEL=1` + R2 config before writing images, and verify PNG/JPEG/WebP magic bytes.
   - Revalidate `/en`, `/ar`, and `/api/stories` after every public-facing mutation.
+
+## 6. Official Living Mural Volume Creation Workflow
+Every new Living Mural Volume (whether triggered by a human or any coding/MCP agent) must follow this official end-to-end workflow:
+1. **Cross-Volume Deduplication First:** Call `get_clippings_overview(filter="unassigned")` to pull only clippings that have **never been featured in any non-archived volume** (`featured_on_versions: []`) and are not marked `is_skipped: true`. Never silently recycle commits from an earlier volume.
+2. **Skip Low-Signal Commits Cleanly:** If a specific commit isn't worthy of a mural landmark (while keeping its repository enabled overall), mark it with `set_clipping_skipped(storyId, skipped=true)` (or the eye-off toggle in Clippings Studio) so it never reappears in future volumes or public feeds.
+3. **Verify Bilingual Readiness:** Confirm all candidate clippings have `ar_ready: true` (running `normalize_clippings` on any missing Arabic copy first).
+4. **3-Candidate Art Direction & Visual Critique:** Before uploading to R2, generate **3 distinct compositional mural concepts** (4:3 sunlit *ligne claire* ink-and-watercolor, zero text/letters/numbers/labels) for the selected clippings—not minor re-rolls of one layout. Visually inspect and score all 3 on:
+   - **Landmark separation:** Every clipping gets a clean visual pocket so beacons don't crowd on mobile portrait (~393px).
+   - **Artifact cleanliness:** Strictly zero stray text, fake map lettering, or anatomical/vehicle distortions.
+   - **Zoom readability:** Each landmark still frames cleanly at `2.0x–2.2x` camera zoom.
+   - **Series continuity:** Consistent ink weight and sunlit teal/ivory/honey-gold warmth with prior volumes while feeling like a fresh chapter.
+   Select the strongest winner (optionally applying 1 targeted edit pass to fix any weak corner).
+5. **Draft Upload & Exact Beacon Placement:** Upload **only the winning mural** via `create_volume_from_image(status="draft", ...)` and anchor every clipping to its exact visual landmark via `update_volume_beacons` (or `auto_locate_beacons` followed by visual verification).
+6. **Review & Publish:** Present the draft in Clippings Studio for final visual sign-off, then promote live via `set_volume_status(status="published")`.
 

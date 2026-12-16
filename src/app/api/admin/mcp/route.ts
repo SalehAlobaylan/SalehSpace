@@ -84,15 +84,36 @@ function isArReady(story: CommitStory): boolean {
   return Boolean(story.title_ar?.trim() && story.explanation_ar?.trim());
 }
 
+function buildFeaturedVolumesMap(
+  heroes: HeroSnapshot[],
+  stories: CommitStory[]
+): Map<string, number[]> {
+  const map = new Map<string, number[]>();
+  const activeHeroes = heroes.filter((h) => h.status !== "archived");
+  for (const h of activeHeroes) {
+    const beaconIds = new Set(Object.keys(h.beacons || {}));
+    for (const s of stories) {
+      if (beaconIds.has(s.id) || s.volume_id === h.id) {
+        const list = map.get(s.id) ?? [];
+        if (!list.includes(h.version)) list.push(h.version);
+        map.set(s.id, list);
+      }
+    }
+  }
+  return map;
+}
+
 function compactStory(
   story: CommitStory,
   placedVolumeVersions: number[],
+  featuredVolumeVersions: number[],
   includeSceneSpec = false
 ) {
   return {
     id: story.id,
     repo_name: story.repo_name,
     is_private: story.is_private,
+    is_skipped: story.is_skipped,
     project_name: story.project_name,
     project_name_ar: story.project_name_ar,
     project_tagline: story.project_tagline,
@@ -110,6 +131,8 @@ function compactStory(
     committed_at: story.committed_at,
     ar_ready: isArReady(story),
     placed_on_versions: placedVolumeVersions,
+    featured_on_versions: featuredVolumeVersions,
+    is_unassigned: !story.is_skipped && featuredVolumeVersions.length === 0,
     ...(includeSceneSpec ? { scene_spec: story.scene_spec } : {}),
   };
 }
@@ -299,7 +322,7 @@ function createSalehSpaceAdminMcpServer() {
         heroId: z.string().optional().describe("Optional Volume UUID (defaults to latest volume)"),
         version: z.number().int().positive().optional().describe("Optional Volume version number (e.g. 2 for Vol. 2)"),
         filter: z
-          .enum(["all", "placed", "unplaced", "missing_ar"])
+          .enum(["all", "unassigned", "placed", "unplaced", "missing_ar", "skipped"])
           .optional()
           .default("all"),
         repo: z.string().optional().describe("Optional case-insensitive repo name filter"),
@@ -326,19 +349,28 @@ function createSalehSpaceAdminMcpServer() {
             placedMap.set(sid, list);
           }
         }
+        const featuredMap = buildFeaturedVolumesMap(data.heroes, data.stories);
 
         const repoNeedle = repo?.trim().toLowerCase() || "";
         const filtered = data.stories.filter((s) => {
           if (repoNeedle && !s.repo_name.toLowerCase().includes(repoNeedle)) {
             return false;
           }
+          if (filter === "unassigned") {
+            return !s.is_skipped && (featuredMap.get(s.id)?.length ?? 0) === 0;
+          }
           if (filter === "placed") return targetBeaconIds.has(s.id);
-          if (filter === "unplaced") return !targetBeaconIds.has(s.id);
+          if (filter === "unplaced") return !s.is_skipped && !targetBeaconIds.has(s.id);
           if (filter === "missing_ar") return !isArReady(s);
+          if (filter === "skipped") return s.is_skipped;
           return true;
         });
 
         const placedCount = data.stories.filter((s) => targetBeaconIds.has(s.id)).length;
+        const unassignedCount = data.stories.filter(
+          (s) => !s.is_skipped && (featuredMap.get(s.id)?.length ?? 0) === 0
+        ).length;
+        const skippedCount = data.stories.filter((s) => s.is_skipped).length;
         const arReadyCount = data.stories.filter(isArReady).length;
 
         return jsonContent({
@@ -359,6 +391,8 @@ function createSalehSpaceAdminMcpServer() {
             returnedStories: Math.min(filtered.length, limit),
             onActiveMural: placedCount,
             unplacedOnActiveMural: data.stories.length - placedCount,
+            unassignedCount,
+            skippedCount,
             arReadyCount,
             missingArCount: data.stories.length - arReadyCount,
             totalVolumes: data.heroes.length,
@@ -375,7 +409,14 @@ function createSalehSpaceAdminMcpServer() {
           })),
           stories: filtered
             .slice(0, limit)
-            .map((s) => compactStory(s, placedMap.get(s.id) ?? [], includeSceneSpec)),
+            .map((s) =>
+              compactStory(
+                s,
+                placedMap.get(s.id) ?? [],
+                featuredMap.get(s.id) ?? [],
+                includeSceneSpec
+              )
+            ),
         });
       } catch (err) {
         return errorContent(
@@ -435,7 +476,11 @@ function createSalehSpaceAdminMcpServer() {
       description:
         "Generate the Creative Director panoramic mural prompt for unplaced, placed, all, or explicit clipping IDs, with an optional custom world vibe.",
       inputSchema: {
-        scope: z.enum(["unplaced", "placed", "all"]).optional().default("unplaced"),
+        scope: z
+          .enum(["unassigned", "unplaced", "placed", "all"])
+          .optional()
+          .default("unassigned")
+          .describe("'unassigned' (default) picks only non-skipped clippings never featured in any non-archived volume"),
         heroId: z.string().optional(),
         version: z.number().int().positive().optional(),
         storyIds: z.array(z.string()).optional().describe("Optional explicit clipping UUIDs to include"),
@@ -462,12 +507,17 @@ function createSalehSpaceAdminMcpServer() {
           selected = data.stories.filter((s) => wanted.has(s.id));
         } else {
           const mappedIds = new Set(Object.keys(targetHero?.beacons ?? {}));
-          if (scope === "unplaced") {
-            selected = data.stories.filter((s) => !mappedIds.has(s.id));
+          const featuredMap = buildFeaturedVolumesMap(data.heroes, data.stories);
+          if (scope === "unassigned") {
+            selected = data.stories.filter(
+              (s) => !s.is_skipped && (featuredMap.get(s.id)?.length ?? 0) === 0
+            );
+          } else if (scope === "unplaced") {
+            selected = data.stories.filter((s) => !s.is_skipped && !mappedIds.has(s.id));
           } else if (scope === "placed") {
             selected = data.stories.filter((s) => mappedIds.has(s.id));
           } else {
-            selected = data.stories;
+            selected = data.stories.filter((s) => !s.is_skipped);
           }
         }
 
@@ -700,10 +750,10 @@ function createSalehSpaceAdminMcpServer() {
         world_prompt: z.string().max(4000).optional(),
         status: z.enum(["draft", "published", "archived"]).optional().default("draft"),
         storyScope: z
-          .enum(["unplaced", "latest", "explicit"])
+          .enum(["unassigned", "unplaced", "latest", "explicit"])
           .optional()
-          .default("unplaced")
-          .describe("Which stories to associate with the new volume"),
+          .default("unassigned")
+          .describe("'unassigned' (default) picks only non-skipped clippings not yet featured in any non-archived volume"),
         storyIds: z.array(z.string()).optional().describe("Required when storyScope='explicit'"),
         maxStories: z.number().int().min(1).max(20).optional().default(12),
         autoLocate: z.boolean().optional().default(true),
@@ -736,6 +786,7 @@ function createSalehSpaceAdminMcpServer() {
         const detected = { mimeType: loaded.mimeType, ext: loaded.ext };
 
         const data = await getAdminClippingsData();
+        const featuredMap = buildFeaturedVolumesMap(data.heroes, data.stories);
         let volumeStories: CommitStory[] = [];
         if (storyScope === "explicit") {
           if (!storyIds || storyIds.length === 0) {
@@ -747,13 +798,17 @@ function createSalehSpaceAdminMcpServer() {
           }
           const wanted = new Set(storyIds.map((id) => id.trim()));
           volumeStories = data.stories.filter((s) => wanted.has(s.id));
+        } else if (storyScope === "unassigned") {
+          volumeStories = data.stories
+            .filter((s) => !s.is_skipped && (featuredMap.get(s.id)?.length ?? 0) === 0)
+            .slice(0, maxStories);
         } else if (storyScope === "unplaced") {
           const latestBeacons = new Set(Object.keys(data.heroes[0]?.beacons ?? {}));
           volumeStories = data.stories
-            .filter((s) => !latestBeacons.has(s.id))
+            .filter((s) => !s.is_skipped && !latestBeacons.has(s.id))
             .slice(0, maxStories);
         } else {
-          volumeStories = data.stories.slice(0, maxStories);
+          volumeStories = data.stories.filter((s) => !s.is_skipped).slice(0, maxStories);
         }
 
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -1450,6 +1505,52 @@ function createSalehSpaceAdminMcpServer() {
         });
       } catch (err) {
         return errorContent(err instanceof Error ? err.message : "Failed to purge excluded clippings");
+      }
+    }
+  );
+
+  // 17. Skip or Restore Clippings for Future Volumes
+  server.registerTool(
+    "set_clipping_skipped",
+    {
+      description:
+        "Mark one or more clippings as skipped (is_skipped=true) so low-signal commits stay excluded from future volumes and public views without disabling the repository or deleting the record (pass skipped=false to restore).",
+      inputSchema: {
+        storyId: z.string().optional().describe("Single clipping UUID"),
+        storyIds: z.array(z.string()).max(30).optional().describe("Batch of clipping UUIDs"),
+        skipped: z.boolean().optional().default(true),
+      },
+      annotations: { idempotentHint: true },
+    },
+    async ({ storyId, storyIds, skipped }) => {
+      const ids = storyIds?.length ? storyIds : storyId ? [storyId] : [];
+      if (ids.length === 0) {
+        return errorContent("Provide storyId or storyIds.");
+      }
+      const invalid = ids.filter((id) => !isValidUuid(id));
+      if (invalid.length > 0) {
+        return errorContent("One or more storyIds are not valid UUIDs.", { invalid });
+      }
+      try {
+        const updated: Array<{ id: string; title: string; repo_name: string; is_skipped: boolean }> = [];
+        const notFound: string[] = [];
+        for (const id of ids) {
+          const saved = await updateCommitStoryContent(id.trim(), { is_skipped: skipped });
+          if (saved) {
+            updated.push({
+              id: saved.id,
+              title: saved.title,
+              repo_name: saved.repo_name,
+              is_skipped: saved.is_skipped,
+            });
+          } else {
+            notFound.push(id);
+          }
+        }
+        if (updated.length > 0) revalidateClippingsPages();
+        return jsonContent({ ok: true, skipped, updatedCount: updated.length, updated, notFound });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to update skipped status");
       }
     }
   );

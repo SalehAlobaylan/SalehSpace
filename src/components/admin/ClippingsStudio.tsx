@@ -105,7 +105,9 @@ export default function ClippingsStudio({
   const [newVolumeOpen, setNewVolumeOpen] = useState(false);
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [clippingFilter, setClippingFilter] = useState<"all" | "mapped" | "unplaced">("all");
+  const [clippingFilter, setClippingFilter] = useState<
+    "all" | "unassigned" | "mapped" | "unplaced" | "skipped"
+  >("all");
   const [clippingSearch, setClippingSearch] = useState("");
   const [inspectorTab, setInspectorTab] = useState<"beacon" | "copy">("beacon");
   const [copyLangTab, setCopyLangTab] = useState<"en" | "ar">("en");
@@ -215,11 +217,41 @@ export default function ClippingsStudio({
     editHighlightsAr,
   ]);
 
+  const featuredVolumesMap = useMemo(() => {
+    const map = new Map<string, Array<{ id: string; version: number; label: string }>>();
+    const activeHeroes = heroes.filter((h) => h.status !== "archived");
+    for (const h of activeHeroes) {
+      const label = h.volume_label || `Vol. ${h.version}`;
+      const beaconIds = new Set(Object.keys(h.beacons || {}));
+      for (const s of stories) {
+        if (beaconIds.has(s.id) || s.volume_id === h.id) {
+          const list = map.get(s.id) ?? [];
+          if (!list.some((item) => item.id === h.id)) {
+            list.push({ id: h.id, version: h.version, label });
+          }
+          map.set(s.id, list);
+        }
+      }
+    }
+    return map;
+  }, [heroes, stories]);
+
   const mappedCount = useMemo(
     () => stories.filter((s) => Boolean(beacons[s.id])).length,
     [stories, beacons]
   );
   const unplacedCount = stories.length - mappedCount;
+  const unassignedCount = useMemo(
+    () =>
+      stories.filter(
+        (s) => !s.is_skipped && (featuredVolumesMap.get(s.id)?.length ?? 0) === 0
+      ).length,
+    [stories, featuredVolumesMap]
+  );
+  const skippedCount = useMemo(
+    () => stories.filter((s) => s.is_skipped).length,
+    [stories]
+  );
   const arReadyCount = useMemo(
     () => stories.filter((s) => Boolean(s.title_ar && s.explanation_ar)).length,
     [stories]
@@ -228,17 +260,26 @@ export default function ClippingsStudio({
   const visibleStories = useMemo(() => {
     const q = clippingSearch.trim().toLowerCase();
     return stories
-      .map((story, idx) => ({ story, idx, pin: beacons[story.id] }))
-      .filter(({ story, pin }) => {
+      .map((story, idx) => ({
+        story,
+        idx,
+        pin: beacons[story.id],
+        featuredIn: featuredVolumesMap.get(story.id) ?? [],
+      }))
+      .filter(({ story, pin, featuredIn }) => {
+        if (clippingFilter === "unassigned" && (story.is_skipped || featuredIn.length > 0)) {
+          return false;
+        }
         if (clippingFilter === "mapped" && !pin) return false;
-        if (clippingFilter === "unplaced" && pin) return false;
+        if (clippingFilter === "unplaced" && (pin || story.is_skipped)) return false;
+        if (clippingFilter === "skipped" && !story.is_skipped) return false;
         if (q) {
           const hay = `${story.title} ${story.title_ar || ""} ${story.repo_name} ${story.project_name || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
-  }, [stories, beacons, clippingFilter, clippingSearch]);
+  }, [stories, beacons, featuredVolumesMap, clippingFilter, clippingSearch]);
 
   const fetchAdminData = useCallback(
     async (opts?: { vibe?: string; scope?: "unplaced" | "mapped" | "all"; heroId?: string | null }) => {
@@ -598,6 +639,29 @@ export default function ClippingsStudio({
       showToast("Clipping permanently deleted.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to delete clipping");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handleToggleSkipped = async (storyId: string, nextSkipped: boolean) => {
+    setBusyMessage(nextSkipped ? "Marking clipping as skipped..." : "Restoring clipping...");
+    try {
+      const res = await fetch("/api/admin/clippings/stories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyId, is_skipped: nextSkipped }),
+      });
+      const json = (await res.json()) as { story?: CommitStory; error?: string };
+      if (!res.ok || !json.story) throw new Error(json.error || "Failed to update clipping");
+      setStories((prev) => prev.map((s) => (s.id === json.story!.id ? json.story! : s)));
+      showToast(
+        nextSkipped
+          ? "Clipping marked skipped (excluded from future volumes)."
+          : "Clipping restored for future volumes."
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update skipped status");
     } finally {
       setBusyMessage(null);
     }
@@ -1203,12 +1267,16 @@ export default function ClippingsStudio({
                     <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
                       Clippings ({stories.length})
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-end gap-1">
                       {(
                         [
                           { id: "all" as const, label: `All (${stories.length})` },
+                          { id: "unassigned" as const, label: `New (${unassignedCount})` },
                           { id: "mapped" as const, label: `On Mural (${mappedCount})` },
                           { id: "unplaced" as const, label: `Unplaced (${unplacedCount})` },
+                          ...(skippedCount > 0
+                            ? [{ id: "skipped" as const, label: `Skipped (${skippedCount})` }]
+                            : []),
                         ] as const
                       ).map((tab) => (
                         <button
@@ -1254,15 +1322,18 @@ export default function ClippingsStudio({
                       No clippings match this filter.
                     </div>
                   ) : (
-                    visibleStories.map(({ story, idx, pin }) => {
+                    visibleStories.map(({ story, idx, pin, featuredIn }) => {
                       const isSelected = selectedStoryId === story.id;
+                      const otherVolumes = featuredIn.filter((v) => v.id !== activeHero?.id);
                       return (
                         <div
                           key={story.id}
                           className={`w-full px-2.5 py-2 rounded-xl border transition flex items-start gap-2.5 ${
                             isSelected
                               ? "bg-[#0E8B85] border-[#40E0D0] text-[#FDF4E3] shadow-sm"
-                              : "bg-[#064E4B]/70 border-[#40E0D0]/12 text-[#FDF4E3]/80 hover:border-[#40E0D0]/40"
+                              : story.is_skipped
+                                ? "bg-[#054A47]/55 border-[#FDF4E3]/10 text-[#FDF4E3]/50 hover:border-[#40E0D0]/30"
+                                : "bg-[#064E4B]/70 border-[#40E0D0]/12 text-[#FDF4E3]/80 hover:border-[#40E0D0]/40"
                           }`}
                         >
                           <button
@@ -1283,18 +1354,26 @@ export default function ClippingsStudio({
                               <div className="text-xs font-medium truncate">
                                 {story.title}
                               </div>
-                              <div className="text-[10px] font-mono text-[#FDF4E3]/60 flex items-center gap-1.5 mt-0.5">
+                              <div className="text-[10px] font-mono text-[#FDF4E3]/60 flex flex-wrap items-center gap-1.5 mt-0.5">
                                 <span className="truncate max-w-[110px]">
                                   {story.repo_name}
                                 </span>
                                 <span>·</span>
-                                {pin ? (
+                                {story.is_skipped ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-[#FDF4E3]/10 text-[#FDF4E3]/70">
+                                    skipped
+                                  </span>
+                                ) : pin ? (
                                   <span className="text-[#40E0D0] inline-flex items-center gap-0.5">
                                     <Crosshair className="w-2.5 h-2.5" />
                                     {pin.source}
                                   </span>
+                                ) : otherVolumes.length > 0 ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-[#40E0D0]/15 text-[#40E0D0]">
+                                    In {otherVolumes.map((v) => v.label).join(", ")}
+                                  </span>
                                 ) : (
-                                  <span className="text-[#FFB703]/85">unplaced</span>
+                                  <span className="text-[#FFB703]/85">new</span>
                                 )}
                                 <span>·</span>
                                 <span
@@ -1358,6 +1437,30 @@ export default function ClippingsStudio({
                         )}
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleSkipped(selectedStory.id, !selectedStory.is_skipped)
+                      }
+                      disabled={Boolean(busyMessage)}
+                      title={
+                        selectedStory.is_skipped
+                          ? "Restore clipping for future volumes"
+                          : "Skip clipping (exclude from future volumes)"
+                      }
+                      className={`p-2 rounded-xl border text-xs transition cursor-pointer shrink-0 ${
+                        selectedStory.is_skipped
+                          ? "border-[#FFB703]/55 bg-[#FFB703]/15 text-[#FFB703]"
+                          : "border-[#40E0D0]/15 bg-[#054A47] text-[#FDF4E3]/55 hover:text-[#FFB703] hover:border-[#FFB703]/45"
+                      }`}
+                    >
+                      {selectedStory.is_skipped ? (
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      ) : (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      )}
+                    </button>
 
                     {confirmDeleteId === selectedStory.id ? (
                       <div className="flex items-center gap-1 shrink-0">

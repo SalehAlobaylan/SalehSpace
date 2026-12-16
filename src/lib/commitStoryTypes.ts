@@ -57,6 +57,7 @@ export interface CommitStory {
   render_mode: StoryRenderMode;
   hero_landmark: string | null;
   volume_id: string | null;
+  is_skipped: boolean;
   committed_at: string;
   created_at: string;
 }
