@@ -103,6 +103,7 @@ export default function LivingMuralCanvas({
   isRTL = false,
   isActive = true,
 }: LivingMuralCanvasProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panControlRef = useRef<{
     nudge: (dir: -1 | 1) => void;
@@ -116,6 +117,8 @@ export default function LivingMuralCanvas({
     y: number;
   } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [muralAspect, setMuralAspect] = useState<number>(4 / 3);
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null);
   const [panHud, setPanHud] = useState<PanHudState>({
     canPan: false,
     offLeft: 0,
@@ -123,6 +126,58 @@ export default function LivingMuralCanvas({
     viewStart: 0,
     viewWidth: 1,
   });
+
+  // On tablet/desktop (>= 768px), size the framed mural card to the largest
+  // rectangle matching the mural's natural aspect ratio (e.g. 4:3 or 16:9)
+  // that fits inside the available stage, preventing horizontal/vertical cropping.
+  // On mobile (< 768px), keep w-full h-full with inertial pan.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const computeFrame = () => {
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setFrameSize(null);
+        return;
+      }
+      const style = window.getComputedStyle(stage);
+      const padX =
+        parseFloat(style.paddingLeft || "0") + parseFloat(style.paddingRight || "0");
+      const padY =
+        parseFloat(style.paddingTop || "0") + parseFloat(style.paddingBottom || "0");
+      const availW = Math.max(0, stage.clientWidth - padX);
+      const availH = Math.max(0, Math.min(stage.clientHeight - padY, 860));
+      if (availW < 40 || availH < 40) return;
+
+      const bezel = 12;
+      const innerMaxW = Math.max(100, availW - bezel);
+      const innerMaxH = Math.max(100, availH - bezel);
+
+      let innerW = innerMaxW;
+      let innerH = innerW / muralAspect;
+      if (innerH > innerMaxH) {
+        innerH = innerMaxH;
+        innerW = innerH * muralAspect;
+      }
+
+      const nextW = Math.floor(innerW + bezel);
+      const nextH = Math.floor(innerH + bezel);
+      setFrameSize((prev) =>
+        prev && Math.abs(prev.width - nextW) <= 1 && Math.abs(prev.height - nextH) <= 1
+          ? prev
+          : { width: nextW, height: nextH }
+      );
+    };
+
+    computeFrame();
+    const ro = new ResizeObserver(computeFrame);
+    ro.observe(stage);
+    window.addEventListener("resize", computeFrame);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", computeFrame);
+    };
+  }, [muralAspect]);
 
   const hasPersistedBeacons = useMemo(
     () => Boolean(beacons && Object.keys(beacons).length > 0),
@@ -244,7 +299,10 @@ export default function LivingMuralCanvas({
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio || 1, isMobilePointer ? 1.5 : 2)
     );
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
@@ -369,9 +427,11 @@ export default function LivingMuralCanvas({
       }
       const img = tex.image as { width?: number; height?: number } | undefined;
       if (img?.width && img?.height) {
-        planeW = planeH * (img.width / img.height);
+        const aspect = img.width / img.height;
+        planeW = planeH * aspect;
         planeMesh.scale.x = planeW;
         repositionBeacons();
+        setMuralAspect((prev) => (Math.abs(prev - aspect) > 0.01 ? aspect : prev));
       }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -587,11 +647,11 @@ export default function LivingMuralCanvas({
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = Math.max(entry.contentRect.width, 200);
-        const h = Math.max(entry.contentRect.height, 180);
+        const w = Math.max(entry.contentRect.width, 100);
+        const h = Math.max(entry.contentRect.height, 100);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        renderer.setSize(w, h, false);
       }
     });
     resizeObserver.observe(container);
@@ -740,8 +800,20 @@ export default function LivingMuralCanvas({
   };
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center p-0 md:p-3 select-none">
-      <div className="relative w-full h-full lg:max-h-[600px] rounded-2xl p-1 md:p-1.5 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-[0_14px_34px_rgba(4,54,51,0.25)] md:backdrop-blur-sm overflow-hidden">
+    <div
+      ref={stageRef}
+      className="relative w-full h-full flex items-center justify-center p-0 md:p-2 select-none"
+    >
+      <div
+        style={
+          frameSize
+            ? { width: `${frameSize.width}px`, height: `${frameSize.height}px` }
+            : undefined
+        }
+        className={`relative shrink-0 ${
+          frameSize ? "" : "w-full h-full"
+        } rounded-2xl p-1 md:p-1.5 bg-[#FDF4E3]/15 border border-[#FDF4E3]/30 shadow-[0_14px_34px_rgba(4,54,51,0.25)] md:backdrop-blur-sm overflow-hidden`}
+      >
         <div
           ref={containerRef}
           className="relative w-full h-full rounded-xl overflow-hidden bg-[#FDF8EE]/10"

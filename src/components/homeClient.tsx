@@ -120,11 +120,12 @@ export default function HomeClient({
       />
 
       {/* SINGLE CLEAN TOP BAR — Solid scrim on mobile (no WebGL backdrop-blur stall), blur on desktop */}
-      <header
-        className={`flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/96 md:bg-[#0B7A75]/85 md:backdrop-blur-md px-3.5 md:px-10 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:py-3 flex flex-wrap items-center justify-between gap-y-1.5 gap-x-2 md:gap-3 ${
-          isRTL ? "flex-row-reverse" : ""
-        }`}
-      >
+      <header className="flex-none z-30 border-b border-[#40E0D0]/20 bg-[#0B7A75]/96 md:bg-[#0B7A75]/85 md:backdrop-blur-md px-3.5 md:px-6 lg:px-8 xl:px-10 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:py-3">
+        <div
+          className={`w-full max-w-[1480px] 2xl:max-w-[1640px] mx-auto flex flex-wrap md:flex-nowrap items-center justify-between gap-y-1.5 gap-x-2 md:gap-3 ${
+            isRTL ? "flex-row-reverse" : ""
+          }`}
+        >
         {/* Stealth Admin Trigger (before name, non-clickable cursor, double-click only) + Identity */}
         <div
           className={`flex items-center gap-1 min-w-0 ${
@@ -165,7 +166,7 @@ export default function HomeClient({
 
         {/* Navigation + Language (Base UI gliding Tabs.Indicator) */}
         <div
-          className={`flex items-center gap-1.5 md:gap-2.5 ${
+          className={`flex shrink-0 items-center gap-1.5 md:gap-2.5 ${
             isRTL ? "flex-row-reverse" : ""
           }`}
         >
@@ -198,6 +199,7 @@ export default function HomeClient({
         {/* Mobile Labeled Socials Row (~8% viewport height with generous breathing room) */}
         <div className="w-full md:hidden border-t border-[#40E0D0]/15 mt-1 pt-3.5 pb-2.5 flex items-center">
           <Socials onGithubClick={openGithubDrawer} />
+        </div>
         </div>
       </header>
 

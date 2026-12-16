@@ -88,7 +88,7 @@ export default function Socials({ onGithubClick, compact = false }: SocialsProps
 
   return (
     <>
-      <div className={`flex flex-wrap justify-between sm:justify-center gap-3 md:gap-7 w-full md:w-auto px-1 md:px-0 ${isRTL ? "flex-row-reverse" : ""}`}>
+      <div className={`flex flex-wrap md:flex-nowrap justify-between sm:justify-center gap-3 md:gap-3.5 lg:gap-6 w-full md:w-auto px-1 md:px-0 ${isRTL ? "flex-row-reverse" : ""}`}>
         <button
           onClick={onGithubClick}
           className="flex items-center gap-2 md:gap-2.5 text-xs sm:text-[13px] md:text-sm font-medium hover:text-[#FFB703] transition-colors group cursor-pointer"

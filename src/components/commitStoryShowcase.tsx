@@ -232,19 +232,19 @@ export default function CommitStoryShowcase({
   return (
     <div className="w-full h-full flex flex-col overflow-x-clip">
       {/* CENTER STAGE: Half-Screen Art-First Flow on Mobile (<lg), Editorial Split on Desktop (lg+) */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch px-3 md:px-10 pt-2 lg:pt-0 gap-2.5 lg:gap-8">
+      <div className="w-full max-w-[1480px] 2xl:max-w-[1640px] mx-auto flex-1 min-h-0 flex flex-col lg:flex-row items-stretch lg:items-center px-3 md:px-6 lg:px-8 xl:px-10 pt-2 md:pt-3 lg:py-4 gap-2.5 md:gap-4 lg:gap-7 xl:gap-10 2xl:gap-12">
         {/* Editorial Column — Swipeable Story Card Below Mural on Mobile, Start Side on Desktop */}
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className={`flex-1 min-h-0 overflow-y-auto no-scrollbar lg:overflow-visible lg:flex-none lg:w-[370px] xl:w-[415px] flex flex-col justify-start lg:justify-center py-1 px-1 lg:px-0 lg:py-6 z-10 ${
+          className={`flex-1 min-h-0 overflow-y-auto no-scrollbar w-full md:max-w-2xl md:mx-auto lg:mx-0 lg:max-w-none lg:flex-none lg:w-[320px] xl:w-[385px] 2xl:w-[440px] lg:max-h-full flex flex-col justify-start py-1 px-1 lg:px-0 lg:py-4 z-10 ${
             isRTL ? "text-right" : "text-left"
           }`}
         >
           {focusedStory ? (
             <div
               key={focusedStory.id}
-              className={`space-y-4 ${
+              className={`lg:my-auto space-y-4 ${
                 stepDir === 0
                   ? "motion-chapter-overview"
                   : (stepDir === 1) !== isRTL
@@ -339,7 +339,7 @@ export default function CommitStoryShowcase({
               )}
             </div>
           ) : (
-            <div key="overview" className="space-y-3.5 lg:space-y-4 motion-chapter-overview">
+            <div key="overview" className="lg:my-auto space-y-3.5 lg:space-y-4 motion-chapter-overview">
               {/* Eyebrow + Base UI Gliding Editorial Issue Switcher */}
               <div className="flex items-center justify-between gap-2">
                 <span
@@ -461,8 +461,8 @@ export default function CommitStoryShowcase({
           )}
         </div>
 
-        {/* Visual Stage — Balanced Half-Screen Mobile Canvas with Quiet Settle-In */}
-        <div className="motion-stage-in order-first lg:order-none flex-none w-full h-[50dvh] min-h-[285px] max-h-[455px] lg:h-full lg:max-h-none lg:flex-1 lg:min-h-[260px] relative">
+        {/* Visual Stage — Balanced Half-Screen Mobile Canvas with Aspect-Fitted Tablet/Desktop Stage */}
+        <div className="motion-stage-in order-first lg:order-none flex-none w-full h-[50dvh] min-h-[285px] max-h-[455px] md:h-[52dvh] md:min-h-[340px] md:max-h-[520px] lg:w-auto lg:h-full lg:max-h-none lg:flex-1 lg:min-w-0 lg:min-h-[260px] relative">
           {fallbackHeroUrl ? (
             <LivingMuralCanvas
               muralUrl={fallbackHeroUrl}
@@ -566,7 +566,7 @@ export default function CommitStoryShowcase({
         </div>
 
         {/* DESKTOP DOCK (md+): Feather-Light Single-Line Editorial Timeline */}
-        <div className="hidden md:flex items-center gap-2.5">
+        <div className="hidden md:flex w-full max-w-[1480px] 2xl:max-w-[1640px] mx-auto items-center gap-2.5">
           {/* Compact Stepper Arrows */}
           {hasStories && (
             <div className="flex items-center gap-1 shrink-0">
