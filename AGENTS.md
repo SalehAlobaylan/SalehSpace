@@ -33,3 +33,20 @@
 - **Project & Metadata Normalization (`src/lib/clippingDisplay.ts`):** Keep raw `repo_name` internally for grouping/hover, while displaying normalized bilingual names (`c4isr-systems` → `EMAD Defense Systems` / `أنظمة عماد الدفاعية`, `dawha` → `Dawha Genealogy Platform` / `منصة دوحة لعلوم الأنساب`, `feed-lab` and any Wahb-related repo → `Wahb App` / `تطبيق وهب`) paired with a 1-line `project_tagline` / `project_tagline_ar` explaining what the project is for first-time visitors.
 - **Focused Clipping Card Hierarchy:** Lead with a prominent **Project Name + 1-line Project Tagline** header, followed by the editorial title, 2-sentence story, and **2–3 scannable `highlights` / `highlights_ar`** takeaways. Omit noisy developer metadata (category tags, raw diff counts, and GitHub commit links) from the focused card.
 - **Automated Deep Context Pipeline:** Both `scripts/syncCommitStories.mjs` and `src/lib/clippingEnricher.ts` (backing `/admin/clippings` → **Analyze Repo & Translate** / **Normalize All (EN+AR)**) read public `PRODUCT.md` + `README.md` + real commit messages/subsystems from GitHub and generate `project_name`, `project_name_ar`, `project_tagline`, `project_tagline_ar`, `title`, `explanation`, `title_ar`, `explanation_ar`, `highlights`, and `highlights_ar` automatically (skipping repo/commit fetches for private repos).
+
+## 5. Admin MCP Control Plane (`/api/admin/mcp`) & Parity Rule
+- **Mandatory MCP-First Parity Rule:** Every admin action in SalehSpace (Clippings Studio, Living Mural Volumes, Repo Sources, Stats, or any future admin capability) **must be controllable via `/api/admin/mcp`**. Whenever an agent or developer adds a new admin feature or discovers an admin action that lacks an MCP tool (for example, deleting or renumbering a volume, replacing a mural image, or retroactively purging clippings from excluded repos), they **must**:
+  1. Implement the underlying server function and register the MCP tool in `src/app/api/admin/mcp/route.ts` with strict Zod validation and MCP `annotations` (`readOnlyHint`, `idempotentHint`, `openWorldHint`, `destructiveHint`).
+  2. Document the new tool and any edge-case guardrails in this section.
+- **Endpoint & Auth (`src/lib/mcpAuth.ts`):** Stateless Streamable HTTP JSON-RPC at `https://salehspace.dev/api/admin/mcp` (or `http://localhost:3000/api/admin/mcp`). Protected by a dedicated high-entropy `MCP_ADMIN_TOKEN` Bearer token (SHA-256 + `timingSafeEqual`; never falls back to `ADMIN_PIN`; fails closed with `503`/`401`), plus signed admin session cookies for browser diagnostics.
+- **Registered Admin MCP Tools (16):**
+  - **Inspect (`readOnlyHint`):** `get_clippings_overview`, `get_clipping`, `get_creative_prompt`, `get_site_stats`
+  - **Clippings Copy & Cleanup:** `normalize_clippings` (batched `limit <= 10` for Vercel timeouts), `update_clipping_copy`, `delete_clipping`, `purge_excluded_clippings` (retroactively enforces `RepoFetchPolicy` with `dryRun: true` default)
+  - **Living Mural & Volumes:** `create_volume_from_image` (draft-first, HTTPS URL or `<= 3.2 MB` base64), `replace_volume_image`, `auto_locate_beacons` (scoped, `preserveManual: true`, `dryRun`, blocks silent `fallback-spread`), `update_volume_beacons` (`mode: "merge"` default, validates story IDs, collision repulsion), `set_volume_status` (pre-flight publish checks), `delete_volume` (transactional FK cleanup + optional version compaction), `renumber_volumes` (two-pass `1..N` compaction)
+  - **Sources:** `manage_repo_sources` (atomic read-modify-write policy updates)
+- **Required Safety Invariants:**
+  - Validate UUIDs before Postgres `::uuid` casts; accept either `heroId` or numeric `version` on volume tools.
+  - Default beacon edits to `merge` (never silently wipe existing pins) and default new volumes to `draft`.
+  - Block SSRF targets (localhost, loopback, RFC1918, metadata IPs) on `imageUrl` fetches, check `VERCEL=1` + R2 config before writing images, and verify PNG/JPEG/WebP magic bytes.
+  - Revalidate `/en`, `/ar`, and `/api/stories` after every public-facing mutation.
+

@@ -96,3 +96,10 @@ The **Clippings** (`قصاصات`) showcase turns GitHub work sessions into bili
 - **Automated Sync:** `npm run sync:stories` polls pushed repositories, reads public README context from GitHub, and uses DeepSeek (`deepseek-chat`, OpenAI fallback) to generate normalized EN + AR titles, 2-sentence editorial explanations, and human project names (`c4isr-systems` → `EMAD` / `عماد`, `dawha` → `Dawha` / `دوحة`, `feed-lab` → `Wahb Feed Lab` / `مختبر وهب`).
 - **Clippings Studio (`/admin/clippings`):** Manage Volumes, drag/auto-detect mural beacons, manually edit EN + AR copy, or run 1-click **Analyze Repo & Translate** and **Normalize All (EN+AR)** via `/api/admin/clippings/stories`.
 - **Editorial Standard:** Full writing blueprint, anti-code-leakage rules, and the canonical EN/AR reference example live in `AGENTS.md` (Section 4).
+
+## Admin MCP Control Plane (`/api/admin/mcp`)
+
+All SalehSpace admin operations (Clippings Studio, Living Mural volumes, bilingual EN/AR normalization, Vision beacons, Repo Sources policy, and visitor analytics) are exposed over Streamable HTTP MCP at `/api/admin/mcp`, secured with `Authorization: Bearer <MCP_ADMIN_TOKEN>`.
+
+- **MCP-First Parity Rule:** Any admin workflow or capability added to SalehSpace must be controllable through `/api/admin/mcp` and documented in the tool guide.
+- **Full Guide & 16-Tool Inventory:** See `AGENTS.md` (Section 5) for auth requirements, all registered MCP tools, and safety invariants.

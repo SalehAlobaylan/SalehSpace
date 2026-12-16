@@ -519,6 +519,204 @@ export async function createHeroVolumeSnapshot(input: {
   return mapHeroRow(row);
 }
 
+export async function replaceHeroVolumeImage(
+  heroId: string,
+  imageUrl: string
+): Promise<HeroSnapshot | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const [row] = await db<RawHeroRow[]>`
+    UPDATE hero_snapshots
+    SET image_url = ${imageUrl}
+    WHERE id = ${heroId}::uuid
+    RETURNING
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+  `;
+  return row ? mapHeroRow(row) : null;
+}
+
+export async function renumberHeroVolumes(options?: {
+  syncLabels?: boolean;
+}): Promise<HeroSnapshot[]> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const syncLabels = Boolean(options?.syncLabels);
+  let remaining: RawHeroRow[] = [];
+
+  await db.begin(async (tx) => {
+    const sql = tx as unknown as typeof db;
+    const ordered = await sql<Array<{ id: string }>>`
+      SELECT id::text
+      FROM hero_snapshots
+      ORDER BY version ASC, created_at ASC
+    `;
+
+    // Two-pass update avoids UNIQUE(version) collisions during compaction
+    for (let i = 0; i < ordered.length; i++) {
+      await sql`
+        UPDATE hero_snapshots
+        SET version = ${-(i + 1)}
+        WHERE id = ${ordered[i].id}::uuid
+      `;
+    }
+
+    for (let i = 0; i < ordered.length; i++) {
+      const nextVersion = i + 1;
+      if (syncLabels) {
+        await sql`
+          UPDATE hero_snapshots
+          SET version = ${nextVersion}, volume_label = ${`Vol. ${nextVersion}`}
+          WHERE id = ${ordered[i].id}::uuid
+        `;
+      } else {
+        await sql`
+          UPDATE hero_snapshots
+          SET version = ${nextVersion}
+          WHERE id = ${ordered[i].id}::uuid
+        `;
+      }
+    }
+
+    remaining = await sql<RawHeroRow[]>`
+      SELECT
+        id::text,
+        version::int,
+        frame_type,
+        image_url,
+        world_state_ledger,
+        beacons,
+        volume_label,
+        status,
+        world_prompt,
+        story_count::int,
+        latest_story_id::text,
+        created_at::text
+      FROM hero_snapshots
+      ORDER BY version DESC
+    `;
+  });
+
+  return remaining.map(mapHeroRow);
+}
+
+export async function deleteHeroVolume(
+  heroId: string,
+  options?: { compactVersions?: boolean; syncLabels?: boolean }
+): Promise<{ deleted: HeroSnapshot | null; remainingVolumes: HeroSnapshot[] }> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const compactVersions = options?.compactVersions ?? true;
+  const syncLabels = options?.syncLabels ?? false;
+
+  let deletedRow: RawHeroRow | null = null;
+  let remainingRows: RawHeroRow[] = [];
+
+  await db.begin(async (tx) => {
+    const sql = tx as unknown as typeof db;
+    const [existing] = await sql<RawHeroRow[]>`
+      SELECT
+        id::text,
+        version::int,
+        frame_type,
+        image_url,
+        world_state_ledger,
+        beacons,
+        volume_label,
+        status,
+        world_prompt,
+        story_count::int,
+        latest_story_id::text,
+        created_at::text
+      FROM hero_snapshots
+      WHERE id = ${heroId}::uuid
+      LIMIT 1
+    `;
+    if (!existing) return;
+
+    await sql`
+      UPDATE commit_stories
+      SET volume_id = NULL
+      WHERE volume_id = ${heroId}::uuid
+    `;
+
+    await sql`
+      DELETE FROM hero_snapshots
+      WHERE id = ${heroId}::uuid
+    `;
+    deletedRow = existing;
+
+    if (compactVersions) {
+      const ordered = await sql<Array<{ id: string }>>`
+        SELECT id::text
+        FROM hero_snapshots
+        ORDER BY version ASC, created_at ASC
+      `;
+
+      for (let i = 0; i < ordered.length; i++) {
+        await sql`
+          UPDATE hero_snapshots
+          SET version = ${-(i + 1)}
+          WHERE id = ${ordered[i].id}::uuid
+        `;
+      }
+
+      for (let i = 0; i < ordered.length; i++) {
+        const nextVersion = i + 1;
+        if (syncLabels) {
+          await sql`
+            UPDATE hero_snapshots
+            SET version = ${nextVersion}, volume_label = ${`Vol. ${nextVersion}`}
+            WHERE id = ${ordered[i].id}::uuid
+          `;
+        } else {
+          await sql`
+            UPDATE hero_snapshots
+            SET version = ${nextVersion}
+            WHERE id = ${ordered[i].id}::uuid
+          `;
+        }
+      }
+    }
+
+    remainingRows = await sql<RawHeroRow[]>`
+      SELECT
+        id::text,
+        version::int,
+        frame_type,
+        image_url,
+        world_state_ledger,
+        beacons,
+        volume_label,
+        status,
+        world_prompt,
+        story_count::int,
+        latest_story_id::text,
+        created_at::text
+      FROM hero_snapshots
+      ORDER BY version DESC
+    `;
+  });
+
+  return {
+    deleted: deletedRow ? mapHeroRow(deletedRow) : null,
+    remainingVolumes: remainingRows.map(mapHeroRow),
+  };
+}
+
 export async function getStoryById(storyId: string): Promise<CommitStory | null> {
   const db = getDbOrNull();
   if (!db) throw new DatabaseNotConfiguredError();

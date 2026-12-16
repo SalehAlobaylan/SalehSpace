@@ -18,11 +18,14 @@ import {
 import {
   createHeroVolumeSnapshot,
   deleteCommitStory,
+  deleteHeroVolume,
   getAdminClippingsData,
   getHeroById,
   getRepoActivityStats,
   getRepoFetchPolicy,
   getStoryById,
+  renumberHeroVolumes,
+  replaceHeroVolumeImage,
   sanitizeBeaconMap,
   saveRepoFetchPolicy,
   updateCommitStoryContent,
@@ -36,6 +39,7 @@ import type {
 } from "@/lib/commitStoryTypes";
 import { verifyMcpRequest } from "@/lib/mcpAuth";
 import {
+  evaluateRepoPolicy,
   normalizeRepoKey,
   sanitizeRepoFetchPolicy,
 } from "@/lib/repoSources";
@@ -197,6 +201,86 @@ function detectImageTypeFromBytes(
     return { mimeType: "image/webp", ext: "webp" };
   }
   return null;
+}
+
+async function loadAndValidateMuralImage(input: {
+  imageUrl?: string;
+  imageBase64?: string;
+}): Promise<
+  | { ok: true; bytes: Buffer; mimeType: string; ext: "png" | "jpg" | "webp" }
+  | { ok: false; error: string }
+> {
+  const { imageUrl, imageBase64 } = input;
+  if (!imageUrl && !imageBase64) {
+    return { ok: false, error: "Provide either imageUrl or imageBase64." };
+  }
+
+  // Guard against Vercel read-only filesystem when R2 isn't configured
+  if (process.env.VERCEL === "1" && !getR2Config()) {
+    return {
+      ok: false,
+      error:
+        "Cloudflare R2 storage (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL) is not configured in Vercel. Local public/ fallback is read-only on Vercel.",
+    };
+  }
+
+  let bytes: Buffer;
+  if (imageUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(imageUrl);
+    } catch {
+      return { ok: false, error: "Invalid imageUrl." };
+    }
+    if (parsed.protocol !== "https:" || isBlockedHostname(parsed.hostname)) {
+      return {
+        ok: false,
+        error:
+          "imageUrl must be a public HTTPS URL (localhost and private IP ranges are blocked).",
+      };
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const res = await fetch(imageUrl, {
+        signal: controller.signal,
+        headers: { "User-Agent": "SalehSpace-AdminMCP/1.0" },
+      });
+      if (!res.ok) {
+        return { ok: false, error: `Failed to fetch imageUrl (HTTP ${res.status}).` };
+      }
+      bytes = Buffer.from(await res.arrayBuffer());
+    } finally {
+      clearTimeout(timer);
+    }
+  } else {
+    const cleanB64 = imageBase64!
+      .replace(/^data:image\/[a-z+.-]+;base64,/i, "")
+      .trim();
+    bytes = Buffer.from(cleanB64, "base64");
+    if (bytes.length > 3.2 * 1024 * 1024) {
+      return {
+        ok: false,
+        error:
+          "imageBase64 exceeds 3.2 MB raw limit. Upload the image to a host and pass imageUrl instead.",
+      };
+    }
+  }
+
+  if (bytes.length === 0 || bytes.length > 18 * 1024 * 1024) {
+    return { ok: false, error: "Image size must be between 1 byte and 18 MB." };
+  }
+
+  const detected = detectImageTypeFromBytes(bytes);
+  if (!detected) {
+    return {
+      ok: false,
+      error:
+        "Unsupported or corrupt image data. Only PNG, JPEG, and WebP images are accepted.",
+    };
+  }
+
+  return { ok: true, bytes, mimeType: detected.mimeType, ext: detected.ext };
 }
 
 function createSalehSpaceAdminMcpServer() {
@@ -644,64 +728,12 @@ function createSalehSpaceAdminMcpServer() {
       allowFallback,
     }) => {
       try {
-        if (!imageUrl && !imageBase64) {
-          return errorContent("Provide either imageUrl or imageBase64.");
+        const loaded = await loadAndValidateMuralImage({ imageUrl, imageBase64 });
+        if (!loaded.ok) {
+          return errorContent(loaded.error);
         }
-
-        // Guard against Vercel read-only filesystem when R2 isn't configured
-        if (process.env.VERCEL === "1" && !getR2Config()) {
-          return errorContent(
-            "Cloudflare R2 storage (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL) is not configured in Vercel. Local public/ fallback is read-only on Vercel."
-          );
-        }
-
-        let bytes: Buffer;
-        if (imageUrl) {
-          let parsed: URL;
-          try {
-            parsed = new URL(imageUrl);
-          } catch {
-            return errorContent("Invalid imageUrl.");
-          }
-          if (parsed.protocol !== "https:" || isBlockedHostname(parsed.hostname)) {
-            return errorContent(
-              "imageUrl must be a public HTTPS URL (localhost and private IP ranges are blocked)."
-            );
-          }
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 15_000);
-          try {
-            const res = await fetch(imageUrl, {
-              signal: controller.signal,
-              headers: { "User-Agent": "SalehSpace-AdminMCP/1.0" },
-            });
-            if (!res.ok) {
-              return errorContent(`Failed to fetch imageUrl (HTTP ${res.status}).`);
-            }
-            bytes = Buffer.from(await res.arrayBuffer());
-          } finally {
-            clearTimeout(timer);
-          }
-        } else {
-          const cleanB64 = imageBase64!.replace(/^data:image\/[a-z+.-]+;base64,/i, "").trim();
-          bytes = Buffer.from(cleanB64, "base64");
-          if (bytes.length > 3.2 * 1024 * 1024) {
-            return errorContent(
-              "imageBase64 exceeds 3.2 MB raw limit. Upload the image to a host and pass imageUrl instead."
-            );
-          }
-        }
-
-        if (bytes.length === 0 || bytes.length > 18 * 1024 * 1024) {
-          return errorContent("Image size must be between 1 byte and 18 MB.");
-        }
-
-        const detected = detectImageTypeFromBytes(bytes);
-        if (!detected) {
-          return errorContent(
-            "Unsupported or corrupt image data. Only PNG, JPEG, and WebP images are accepted."
-          );
-        }
+        const { bytes } = loaded;
+        const detected = { mimeType: loaded.mimeType, ext: loaded.ext };
 
         const data = await getAdminClippingsData();
         let volumeStories: CommitStory[] = [];
@@ -1147,6 +1179,277 @@ function createSalehSpaceAdminMcpServer() {
         });
       } catch (err) {
         return errorContent(err instanceof Error ? err.message : "Failed to load site stats");
+      }
+    }
+  );
+
+  // 13. Delete Volume (Transactional FK Cleanup + Optional Version Compaction)
+  server.registerTool(
+    "delete_volume",
+    {
+      description:
+        "Permanently delete a Living Mural Volume by heroId or numeric version, detach its commit_stories.volume_id references cleanly, and optionally compact remaining version numbers to 1..N (and sync 'Vol. N' labels).",
+      inputSchema: {
+        heroId: z.string().optional().describe("Volume UUID to delete"),
+        version: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Numeric volume version to delete (e.g. 1 for v1)"),
+        compactVersions: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe("Compact remaining volume versions to 1..N after deletion"),
+        syncLabels: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe("When compactVersions=true, also sync volume_label to 'Vol. <n>'"),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ heroId, version, compactVersions, syncLabels }) => {
+      if (heroId === undefined && version === undefined) {
+        return errorContent(
+          "Specify either heroId or version explicitly to delete a volume."
+        );
+      }
+      try {
+        const { hero, error } = await resolveTargetHero(heroId, version);
+        if (error || !hero) return errorContent(error || "Volume not found.");
+
+        const result = await deleteHeroVolume(hero.id, {
+          compactVersions,
+          syncLabels,
+        });
+        if (!result.deleted) {
+          return errorContent(`Volume v${hero.version} was not found.`);
+        }
+        revalidateClippingsPages();
+
+        return jsonContent({
+          ok: true,
+          deleted: {
+            id: result.deleted.id,
+            version: result.deleted.version,
+            volume_label: result.deleted.volume_label,
+            status: result.deleted.status,
+          },
+          remainingVolumes: result.remainingVolumes.map((v) => ({
+            id: v.id,
+            version: v.version,
+            volume_label: v.volume_label,
+            status: v.status,
+            beaconCount: Object.keys(v.beacons).length,
+          })),
+        });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to delete volume");
+      }
+    }
+  );
+
+  // 14. Renumber Volumes (Two-Pass 1..N Compaction)
+  server.registerTool(
+    "renumber_volumes",
+    {
+      description:
+        "Compact all Living Mural Volume version numbers sequentially to 1..N in ascending chronological/version order, optionally syncing each volume_label to 'Vol. <n>'.",
+      inputSchema: {
+        syncLabels: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("If true, also set each volume's volume_label to 'Vol. <n>'"),
+      },
+      annotations: { idempotentHint: true },
+    },
+    async ({ syncLabels }) => {
+      try {
+        const volumes = await renumberHeroVolumes({ syncLabels });
+        revalidateClippingsPages();
+        return jsonContent({
+          ok: true,
+          totalVolumes: volumes.length,
+          volumes: volumes.map((v) => ({
+            id: v.id,
+            version: v.version,
+            volume_label: v.volume_label,
+            status: v.status,
+            beaconCount: Object.keys(v.beacons).length,
+          })),
+        });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to renumber volumes");
+      }
+    }
+  );
+
+  // 15. Replace Volume Mural Image In-Place
+  server.registerTool(
+    "replace_volume_image",
+    {
+      description:
+        "Replace the panoramic mural artwork of an existing Volume in place from an HTTPS imageUrl or small imageBase64 (<= 3.2 MB raw), preserving its version/status/metadata and optionally re-running Vision beacon auto-detection.",
+      inputSchema: {
+        heroId: z.string().optional(),
+        version: z.number().int().positive().optional(),
+        imageUrl: z.string().url().optional().describe("Public HTTPS URL of the new mural image"),
+        imageBase64: z
+          .string()
+          .optional()
+          .describe("Raw base64 image bytes (max ~3.2 MB raw)"),
+        reLocateBeacons: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("If true, re-run Vision auto-locate on the volume's stories after replacing the image"),
+        preserveManual: z.boolean().optional().default(true),
+        allowFallback: z.boolean().optional().default(false),
+      },
+      annotations: { openWorldHint: true },
+    },
+    async ({
+      heroId,
+      version,
+      imageUrl,
+      imageBase64,
+      reLocateBeacons,
+      preserveManual,
+      allowFallback,
+    }) => {
+      try {
+        const { hero, error } = await resolveTargetHero(heroId, version);
+        if (error || !hero) return errorContent(error || "Volume not found.");
+
+        const loaded = await loadAndValidateMuralImage({ imageUrl, imageBase64 });
+        if (!loaded.ok) return errorContent(loaded.error);
+
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        const key = `heroes/volume-v${hero.version}-${stamp}.${loaded.ext}`;
+        const stored = await storeStoryImage(key, loaded.bytes, loaded.mimeType);
+
+        let updated = await replaceHeroVolumeImage(hero.id, stored.url);
+        if (!updated) return errorContent(`Volume v${hero.version} not found.`);
+
+        let locatorProvider = "skipped";
+        let fallbackSkipped = false;
+        if (reLocateBeacons) {
+          const data = await getAdminClippingsData();
+          const existingIds = new Set(Object.keys(hero.beacons || {}));
+          const targetStories =
+            existingIds.size > 0
+              ? data.stories.filter((s) => existingIds.has(s.id))
+              : data.stories.filter((s) => s.volume_id === hero.id);
+
+          if (targetStories.length > 0) {
+            const located = await locateBeaconsWithVision(
+              { data: loaded.bytes.toString("base64"), mimeType: loaded.mimeType },
+              targetStories
+            );
+            locatorProvider = located.provider;
+            if (located.provider === "fallback-spread" && !allowFallback) {
+              fallbackSkipped = true;
+            } else {
+              const merged: BeaconMap = { ...hero.beacons, ...located.beacons };
+              if (preserveManual && hero.beacons) {
+                for (const [id, pin] of Object.entries(hero.beacons)) {
+                  if (pin.source === "manual") merged[id] = pin;
+                }
+              }
+              const repelled = resolveBeaconCollisions(merged);
+              updated = (await updateHeroVolumeMeta(hero.id, { beacons: repelled })) ?? updated;
+            }
+          }
+        }
+
+        revalidateClippingsPages();
+        return jsonContent({
+          ok: true,
+          storage: stored.backend,
+          locatorProvider,
+          fallbackSkipped,
+          beaconCount: Object.keys(updated.beacons).length,
+          hero: updated,
+        });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to replace volume image");
+      }
+    }
+  );
+
+  // 16. Retroactively Purge Clippings From Excluded Repos
+  server.registerTool(
+    "purge_excluded_clippings",
+    {
+      description:
+        "Evaluate all stored clippings against the active Repo Sources policy (clippings_repo_policy) and delete any clippings from excluded/disallowed repos (also stripping their beacons). Defaults to dryRun=true for safety.",
+      inputSchema: {
+        dryRun: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe("Preview matching excluded clippings without deleting them (pass dryRun=false to delete)"),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ dryRun }) => {
+      try {
+        const [policy, data] = await Promise.all([
+          getRepoFetchPolicy(),
+          getAdminClippingsData(),
+        ]);
+
+        const matches = data.stories
+          .map((story) => {
+            const evalResult = evaluateRepoPolicy(
+              { name: story.repo_name, is_private: story.is_private },
+              policy
+            );
+            return { story, evalResult };
+          })
+          .filter(({ evalResult }) => !evalResult.included);
+
+        if (dryRun || matches.length === 0) {
+          return jsonContent({
+            dryRun,
+            matchedCount: matches.length,
+            deletedCount: 0,
+            matches: matches.map(({ story, evalResult }) => ({
+              id: story.id,
+              repo_name: story.repo_name,
+              title: story.title,
+              reason: evalResult.reason,
+              ...(evalResult.matchedPattern ? { matchedPattern: evalResult.matchedPattern } : {}),
+            })),
+          });
+        }
+
+        const deleted: Array<{ id: string; repo_name: string; title: string; reason: string }> = [];
+        for (const { story, evalResult } of matches) {
+          const ok = await deleteCommitStory(story.id);
+          if (ok) {
+            deleted.push({
+              id: story.id,
+              repo_name: story.repo_name,
+              title: story.title,
+              reason: evalResult.reason,
+            });
+          }
+        }
+
+        if (deleted.length > 0) revalidateClippingsPages();
+
+        return jsonContent({
+          dryRun: false,
+          matchedCount: matches.length,
+          deletedCount: deleted.length,
+          deleted,
+        });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to purge excluded clippings");
       }
     }
   );
