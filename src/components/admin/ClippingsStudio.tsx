@@ -103,6 +103,7 @@ export default function ClippingsStudio({
 
   // Upgraded Studio UI states
   const [newVolumeOpen, setNewVolumeOpen] = useState(false);
+  const [newVolumeMode, setNewVolumeMode] = useState<"auto" | "manual">("auto");
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [clippingFilter, setClippingFilter] = useState<
@@ -968,6 +969,22 @@ export default function ClippingsStudio({
                 type="button"
                 onClick={() => {
                   setDroppedFile(null);
+                  setNewVolumeMode("auto");
+                  setNewVolumeOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFB703] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 transition cursor-pointer shadow-md shadow-[#FFB703]/25"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>
+                  Auto-Build Next{unassignedCount > 0 ? ` (${unassignedCount})` : ""}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDroppedFile(null);
+                  setNewVolumeMode("manual");
                   setNewVolumeOpen(true);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#40E0D0] text-[#054A47] font-semibold text-xs font-mono hover:opacity-90 transition cursor-pointer shadow-md shadow-[#40E0D0]/20"
@@ -995,6 +1012,7 @@ export default function ClippingsStudio({
                   const file = e.dataTransfer.files?.[0];
                   if (file && file.type.startsWith("image/")) {
                     setDroppedFile(file);
+                    setNewVolumeMode("manual");
                     setNewVolumeOpen(true);
                   }
                 }}
@@ -1863,12 +1881,13 @@ export default function ClippingsStudio({
         </div>
       )}
 
-      {/* 3-Step New Volume Wizard */}
+      {/* AI Auto-Build & Manual New Volume Modal */}
       <NewVolumeModal
         open={newVolumeOpen}
         stories={stories}
         heroes={heroes}
         initialFile={droppedFile}
+        initialMode={newVolumeMode}
         onClose={() => {
           setNewVolumeOpen(false);
           setDroppedFile(null);

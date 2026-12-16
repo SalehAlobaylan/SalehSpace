@@ -44,6 +44,7 @@ import {
   sanitizeRepoFetchPolicy,
 } from "@/lib/repoSources";
 import { getR2Config, storeStoryImage } from "@/lib/storyStorage";
+import { buildNextVolumeAutomated } from "@/lib/volumeBuilder";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1551,6 +1552,61 @@ function createSalehSpaceAdminMcpServer() {
         return jsonContent({ ok: true, skipped, updatedCount: updated.length, updated, notFound });
       } catch (err) {
         return errorContent(err instanceof Error ? err.message : "Failed to update skipped status");
+      }
+    }
+  );
+
+  // 18. One-Tap Automated Next Volume Builder (3-Candidate Art Direction + Vision Critique + Draft Upload)
+  server.registerTool(
+    "build_next_volume",
+    {
+      description:
+        "Run the complete Official Living Mural Volume Creation Workflow server-side in one call: pulls unassigned non-skipped clippings, normalizes missing Arabic copy, generates 3 distinct 4:3 ligne-claire mural candidates in parallel, critiques them with Vision to pick the cleanest zero-text winner, uploads only the winner to R2 as a draft, and Vision-locates all beacons.",
+      inputSchema: {
+        volumeLabel: z.string().max(80).optional().describe("Optional display label, defaults to 'Vol. <N>'"),
+        customVibe: z.string().max(400).optional().describe("Optional world setting override for Candidate A"),
+        storyIds: z.array(z.string()).optional().describe("Optional explicit clipping UUIDs (defaults to all unassigned non-skipped clippings)"),
+        maxStories: z.number().int().min(1).max(16).optional().default(12),
+        candidateCount: z.number().int().min(1).max(3).optional().default(3),
+        normalizeMissingAr: z.boolean().optional().default(true),
+        status: z.enum(["draft", "published", "archived"]).optional().default("draft"),
+        allowFallback: z.boolean().optional().default(false),
+      },
+      annotations: { openWorldHint: true },
+    },
+    async ({
+      volumeLabel,
+      customVibe,
+      storyIds,
+      maxStories,
+      candidateCount,
+      normalizeMissingAr,
+      status,
+      allowFallback,
+    }) => {
+      if (storyIds && storyIds.length > 0) {
+        const invalid = storyIds.filter((id) => !isValidUuid(id));
+        if (invalid.length > 0) {
+          return errorContent("One or more storyIds are not valid UUIDs.", { invalid });
+        }
+      }
+      try {
+        const result = await buildNextVolumeAutomated({
+          volumeLabel,
+          customVibe,
+          storyIds,
+          maxStories,
+          candidateCount,
+          normalizeMissingAr,
+          status,
+          allowFallback,
+        });
+        if (result.hero.status === "published") revalidateClippingsPages();
+        return jsonContent(result);
+      } catch (err) {
+        return errorContent(
+          err instanceof Error ? err.message : "Automated volume build failed"
+        );
       }
     }
   );

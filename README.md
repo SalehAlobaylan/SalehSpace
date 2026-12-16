@@ -102,4 +102,4 @@ The **Clippings** (`قصاصات`) showcase turns GitHub work sessions into bili
 All SalehSpace admin operations (Clippings Studio, Living Mural volumes, bilingual EN/AR normalization, Vision beacons, Repo Sources policy, and visitor analytics) are exposed over Streamable HTTP MCP at `/api/admin/mcp`, secured with `Authorization: Bearer <MCP_ADMIN_TOKEN>`.
 
 - **MCP-First Parity Rule:** Any admin workflow or capability added to SalehSpace must be controllable through `/api/admin/mcp` and documented in the tool guide.
-- **Full Guide, 17-Tool Inventory & Official Volume Workflow:** See `AGENTS.md` (Sections 5 & 6) for auth requirements, all registered MCP tools, cross-volume deduplication (`unassigned` / `is_skipped`), and the 3-candidate mural art direction & critique workflow.
+- **Full Guide, 18-Tool Inventory & Official Volume Workflow:** See `AGENTS.md` (Sections 5 & 6) for auth requirements, all registered MCP tools (including `build_next_volume` and the 1-tap **Auto-Build Next** button in Clippings Studio for mobile/phone use), cross-volume deduplication (`unassigned` / `is_skipped`), and the 3-candidate mural art direction & critique workflow.
