@@ -2,6 +2,11 @@ import "server-only";
 
 import { getDbOrNull } from "./db";
 import { shortHash } from "./ipHash";
+import {
+  AdminProductInterestStats,
+  emptyAdminProductInterestStats,
+  getAdminProductInterestStats,
+} from "./productInterests";
 
 export interface DayPoint {
   day: string; // YYYY-MM-DD
@@ -64,6 +69,7 @@ export interface AdminStats {
   deviceTop: RankedRow[];
   osTop: RankedRow[];
   recent: RecentEvent[];
+  productInterest: AdminProductInterestStats;
 }
 
 const EMPTY: AdminStats = {
@@ -93,6 +99,7 @@ const EMPTY: AdminStats = {
   deviceTop: [],
   osTop: [],
   recent: [],
+  productInterest: emptyAdminProductInterestStats(),
 };
 
 const REFERRER_HOST = /^https?:\/\/([^/]+)/i;
@@ -343,6 +350,8 @@ export async function getAdminStats(rangeDays = 30): Promise<AdminStats> {
       target: extractTargetFromMeta(meta, row.kind),
     }));
 
+    const productInterest = await getAdminProductInterestStats(days);
+
     return {
       rangeDays: days,
       overview: {
@@ -370,6 +379,7 @@ export async function getAdminStats(rangeDays = 30): Promise<AdminStats> {
       deviceTop,
       osTop,
       recent,
+      productInterest,
     };
   } catch (error) {
     console.error("getAdminStats failed:", error);

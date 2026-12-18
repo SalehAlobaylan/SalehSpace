@@ -3,7 +3,7 @@
 import { useAuth } from "@/lib/authContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, Bot, FolderGit2, LogOut, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, BarChart3, Bot, FolderGit2, HeartHandshake, LogOut, Mail, RefreshCw, Sparkles } from "lucide-react";
 import PinModal from "@/components/admin/pinModal";
 import { useLocale } from "@/lib/localeContext";
 
@@ -53,6 +53,32 @@ interface AdminStatsData {
     is_bot: boolean;
     created_at: string;
   }>;
+  productInterest?: {
+    totalAllTime: number;
+    totalInRange: number;
+    withContactAllTime: number;
+    uniqueInterested: number;
+    byProduct: Array<{
+      productId: "wahb" | "silah" | "emad" | "dawha";
+      total: number;
+      inRange: number;
+      withContact: number;
+      intents: Record<"try" | "demo" | "partner" | "follow", number>;
+    }>;
+    recent: Array<{
+      id: number;
+      productId: "wahb" | "silah" | "emad" | "dawha";
+      intent: "try" | "demo" | "partner" | "follow";
+      visitor: string;
+      locale: string;
+      contact: string | null;
+      note: string | null;
+      country: string | null;
+      device: string | null;
+      created_at: string;
+      updated_at: string;
+    }>;
+  };
 }
 
 function fmtDuration(ms: number | null): string {
@@ -213,6 +239,7 @@ export default function AdminStatsPage() {
   const [showPin, setShowPin] = useState(false);
   const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30);
   const [eventFilter, setEventFilter] = useState<"all" | "click" | "outbound" | "pageview">("all");
+  const [interestProductFilter, setInterestProductFilter] = useState<"all" | "wahb" | "silah" | "emad" | "dawha">("all");
   const [hideBots, setHideBots] = useState(true);
   const [stats, setStats] = useState<AdminStatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -272,6 +299,17 @@ export default function AdminStatsPage() {
     () => Math.max(1, ...(stats?.topClicks ?? []).map((c) => c.count)),
     [stats]
   );
+
+  const maxProductInterest = useMemo(
+    () => Math.max(1, ...(stats?.productInterest?.byProduct ?? []).map((p) => p.total)),
+    [stats]
+  );
+
+  const filteredInterestRecent = useMemo(() => {
+    const list = stats?.productInterest?.recent ?? [];
+    if (interestProductFilter === "all") return list;
+    return list.filter((row) => row.productId === interestProductFilter);
+  }, [stats, interestProductFilter]);
 
   const t = {
     title: ar ? "لوحة الإحصائيات" : "Stats Dashboard",
@@ -417,7 +455,41 @@ export default function AdminStatsPage() {
       ? Math.round((overview.activeClickers30d / overview.uniques30d) * 100)
       : 0;
 
+  const pi = stats.productInterest ?? {
+    totalAllTime: 0,
+    totalInRange: 0,
+    withContactAllTime: 0,
+    uniqueInterested: 0,
+    byProduct: [],
+    recent: [],
+  };
+
+  const productMeta: Record<
+    "wahb" | "silah" | "emad" | "dawha",
+    { nameAr: string; nameEn: string; color: string; bg: string }
+  > = {
+    wahb: { nameAr: "منصة وهب", nameEn: "Wahb", color: "#ff8c94", bg: "rgba(230,57,70,0.2)" },
+    silah: { nameAr: "صلة القانونية", nameEn: "Silah Legal", color: "#fdba74", bg: "rgba(217,119,6,0.22)" },
+    emad: { nameAr: "عِماد · C4I", nameEn: "EMAD C4I", color: "#B7D36B", bg: "rgba(183,211,107,0.18)" },
+    dawha: { nameAr: "دَوْحة", nameEn: "Dawha", color: "#E6C796", bg: "rgba(199,157,98,0.22)" },
+  };
+
+  const intentMeta: Record<
+    "try" | "demo" | "partner" | "follow",
+    { labelAr: string; labelEn: string }
+  > = {
+    follow: { labelAr: "مهتمّ", labelEn: "Interested" },
+    try: { labelAr: "أريد تجربته", labelEn: "Want to try" },
+    demo: { labelAr: "أحتاجه", labelEn: "Need it" },
+    partner: { labelAr: "تعاون", labelEn: "Partner" },
+  };
+
   const cards: Array<{ label: string; value: string; sub?: string }> = [
+    {
+      label: ar ? "اهتمام بالمنتجات" : "Product Interest",
+      value: String(pi.totalAllTime),
+      sub: `${pi.withContactAllTime} ${ar ? "بتواصل مباشر" : "with contact"} · ${pi.totalInRange} (${rangeDays}d)`,
+    },
     {
       label: ar ? "مستخدمون فعليون (نقروا)" : "Real Users (Clicked)",
       value: String(overview.activeClickers30d),
@@ -440,7 +512,6 @@ export default function AdminStatsPage() {
     { label: t.today, value: String(overview.visitorsToday) },
     { label: t.returning, value: String(overview.returningVisitors) },
     { label: t.avgTime, value: fmtDuration(overview.avgTimeOnPageMs) },
-    { label: t.bots, value: String(overview.botEvents) },
   ];
 
   const chartData = stats.series.map((d) => ({ ...d, day: d.day.slice(5) }));
@@ -470,6 +541,165 @@ export default function AdminStatsPage() {
               )}
             </div>
           ))}
+        </section>
+
+        {/* Product Interest & Demand Section */}
+        <section className="rounded-xl border border-[#40E0D0]/30 bg-[#075B57]/75 p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <HeartHandshake className="w-4 h-4 text-[#FFB703]" />
+              <h2 className="text-sm font-bold text-[#FDF4E3]">
+                {ar ? "اهتمام الزوار بالمنتجات والطلبات" : "Product Interest & Demand"}
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <span className="rounded-full border border-[#40E0D0]/25 bg-[#064E4B] px-2.5 py-1 text-[#40E0D0]">
+                {pi.uniqueInterested} {ar ? "زائر مهتم" : "unique interested"}
+              </span>
+              <span className="rounded-full border border-[#FFB703]/30 bg-[#064E4B] px-2.5 py-1 text-[#FFB703] inline-flex items-center gap-1">
+                <Mail className="w-3 h-3" />
+                {pi.withContactAllTime} {ar ? "تركوا تواصل" : "leads with contact"}
+              </span>
+            </div>
+          </div>
+
+          {/* 4 per-product demand cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {pi.byProduct.map((prod) => {
+              const pm = productMeta[prod.productId];
+              const sharePct = pi.totalAllTime > 0 ? Math.round((prod.total / pi.totalAllTime) * 100) : 0;
+              return (
+                <div
+                  key={prod.productId}
+                  className="rounded-xl border border-[#40E0D0]/15 bg-[#064E4B]/75 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                      style={{ backgroundColor: pm.bg, color: pm.color }}
+                    >
+                      {ar ? pm.nameAr : pm.nameEn}
+                    </span>
+                    <span className="text-xl font-bold font-mono text-[#FFB703]">
+                      {prod.total}
+                    </span>
+                  </div>
+
+                  <div className="h-1.5 w-full rounded-full bg-[#FDF4E3]/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${(prod.total / maxProductInterest) * 100}%`,
+                        backgroundColor: pm.color,
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10px] font-mono text-[#FDF4E3]/60">
+                    <span>{sharePct}% {ar ? "من الإجمالي" : "of total"}</span>
+                    <span>{prod.withContact} {ar ? "تواصل" : "contacts"}</span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {(["follow", "try", "demo"] as const).map((intentKey) => (
+                      <span
+                        key={intentKey}
+                        className="rounded bg-[#075B57] px-1.5 py-0.5 text-[10px] font-mono text-[#FDF4E3]/80"
+                      >
+                        {ar ? intentMeta[intentKey].labelAr : intentMeta[intentKey].labelEn}:{" "}
+                        <b className="text-[#40E0D0]">{prod.intents[intentKey]}</b>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Filterable Recent Interest Signals & Leads table */}
+          <div className="space-y-2.5 overflow-x-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[#FDF4E3]/75 font-mono">
+                {ar ? "أحدث إشارات الاهتمام والتواصل" : "Recent Interest Signals & Leads"} ({filteredInterestRecent.length})
+              </h3>
+              <div className="flex flex-wrap items-center gap-1">
+                {(["all", "wahb", "silah", "emad", "dawha"] as const).map((pid) => (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => setInterestProductFilter(pid)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition cursor-pointer ${
+                      interestProductFilter === pid
+                        ? "bg-[#40E0D0] text-[#054A47] font-semibold"
+                        : "bg-[#064E4B] text-[#FDF4E3]/70 hover:text-[#FDF4E3] border border-[#40E0D0]/15"
+                    }`}
+                  >
+                    {pid === "all" ? (ar ? "الكل" : "All") : ar ? productMeta[pid].nameAr : productMeta[pid].nameEn}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <table className="w-full text-xs text-[#FDF4E3]/85">
+              <thead>
+                <tr className="text-[#FDF4E3]/50 text-left">
+                  <th className="py-1.5 pr-4 font-medium">{ar ? "التوقيت" : "Time"}</th>
+                  <th className="py-1.5 pr-4 font-medium">{ar ? "المنتج" : "Product"}</th>
+                  <th className="py-1.5 pr-4 font-medium">{ar ? "نوع الاهتمام" : "Intent"}</th>
+                  <th className="py-1.5 pr-4 font-medium">{ar ? "الزائر" : "Visitor"}</th>
+                  <th className="py-1.5 pr-4 font-medium">{ar ? "وسيلة التواصل" : "Contact"}</th>
+                  <th className="py-1.5 font-medium">{ar ? "الملاحظة" : "Note"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredInterestRecent.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-4 text-center text-[#FDF4E3]/50">
+                      {ar ? "لا توجد إشارات اهتمام بعد." : "No product interest signals yet."}
+                    </td>
+                  </tr>
+                )}
+                {filteredInterestRecent.map((row) => {
+                  const pm = productMeta[row.productId];
+                  return (
+                    <tr key={row.id} className="border-t border-[#40E0D0]/10">
+                      <td className="py-2 pr-4 whitespace-nowrap text-[#FDF4E3]/55 font-mono">
+                        {new Date(row.updated_at).toLocaleString(ar ? "ar-SA" : "en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                          style={{ backgroundColor: pm.bg, color: pm.color }}
+                        >
+                          {ar ? pm.nameAr : pm.nameEn}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap">
+                        <span className="rounded bg-[#0E8B85]/50 px-2 py-0.5 font-mono text-[10px] text-[#40E0D0]">
+                          {ar ? intentMeta[row.intent].labelAr : intentMeta[row.intent].labelEn}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap font-mono text-[#FDF4E3]/70">
+                        #{row.visitor}
+                        {row.country ? ` · ${row.country}` : ""}
+                      </td>
+                      <td className="py-2 pr-4 max-w-48 truncate font-mono text-[#FFB703]" title={row.contact ?? ""}>
+                        {row.contact ?? "—"}
+                      </td>
+                      <td className="py-2 max-w-64 truncate text-[#FDF4E3]/80" title={row.note ?? ""}>
+                        {row.note ?? "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         {/* Zero-dependency SVG Trend chart */}
