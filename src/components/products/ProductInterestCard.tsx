@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Flame, Heart, Sparkles, Users } from "lucide-react";
+import { Check, Copy, Flame, Heart, Mail, Sparkles, Users } from "lucide-react";
+import { trackClick } from "@/lib/trackClick";
 
 export type ProductId = "wahb" | "silah" | "emad" | "dawha";
 export type InterestIntent = "try" | "demo" | "partner" | "follow";
@@ -21,7 +22,11 @@ export interface PublicInterestState {
   >;
 }
 
+const CONTACT_EMAIL = "salehwleed1@gmail.com";
+
 interface ProductTheme {
+  nameAr: string;
+  nameEn: string;
   promptAr: string;
   promptEn: string;
   accentHex: string;
@@ -32,6 +37,8 @@ interface ProductTheme {
 
 const PRODUCT_THEME: Record<ProductId, ProductTheme> = {
   wahb: {
+    nameAr: "وهب",
+    nameEn: "Wahb",
     promptAr: "ما مدى اهتمامك بـ «وهب»؟",
     promptEn: "How interested are you in Wahb?",
     accentHex: "#e63946",
@@ -40,6 +47,8 @@ const PRODUCT_THEME: Record<ProductId, ProductTheme> = {
     accentText: "#ff9aa2",
   },
   silah: {
+    nameAr: "صلة",
+    nameEn: "Silah",
     promptAr: "ما مدى اهتمامك بـ «صلة»؟",
     promptEn: "How interested are you in Silah?",
     accentHex: "#D97706",
@@ -48,6 +57,8 @@ const PRODUCT_THEME: Record<ProductId, ProductTheme> = {
     accentText: "#fdba74",
   },
   emad: {
+    nameAr: "عِماد",
+    nameEn: "EMAD",
     promptAr: "ما مدى اهتمامك بـ «عِماد»؟",
     promptEn: "How interested are you in EMAD?",
     accentHex: "#B7D36B",
@@ -56,6 +67,8 @@ const PRODUCT_THEME: Record<ProductId, ProductTheme> = {
     accentText: "#B7D36B",
   },
   dawha: {
+    nameAr: "دَوْحة",
+    nameEn: "Dawha",
     promptAr: "ما مدى اهتمامك بـ «دَوْحة»؟",
     promptEn: "How interested are you in Dawha?",
     accentHex: "#C79D62",
@@ -131,6 +144,7 @@ export default function ProductInterestCard({
   const productIntents = summary.intents?.[product] ?? EMPTY_INTENTS;
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const [burst, setBurst] = useState<{
     intent: InterestIntent;
     mode: "vote" | "unvote";
@@ -141,7 +155,19 @@ export default function ProductInterestCard({
   useEffect(() => {
     setErrorMsg(null);
     setBurst(null);
+    setCopiedEmail(false);
   }, [product]);
+
+  const handleCopyEmail = async () => {
+    trackClick("product_interest_email", `${product}:copy`);
+    try {
+      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // Fallback: mailto link remains clickable right beside it
+    }
+  };
 
   // Clear burst effect after animation settles
   useEffect(() => {
@@ -434,6 +460,53 @@ export default function ProductInterestCard({
             </button>
           );
         })}
+      </div>
+
+      {/* Smooth post-vote outreach nudge */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity,margin] duration-250 ease-out ${
+          mySignal ? "mt-2.5 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-white/10 pt-2.5 text-[11.5px] leading-relaxed text-[#FDF4E3]/75">
+            <Mail className="h-3.5 w-3.5 shrink-0" style={{ color: theme.accentText }} />
+            <span>
+              {isRTL
+                ? "أسويلك فكرة مشابهة؟ تواصل معي على"
+                : "Want me to build something similar? Reach out at"}
+            </span>
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+                isRTL
+                  ? `فكرة مشابهة لـ ${theme.nameAr}`
+                  : `Building something similar to ${theme.nameEn}`
+              )}`}
+              onClick={() => trackClick("product_interest_email", `${product}:mailto`)}
+              dir="ltr"
+              className="font-mono text-[11.5px] font-semibold underline decoration-white/25 underline-offset-2 transition-colors hover:text-white hover:decoration-white/70"
+              style={{ color: theme.accentText }}
+            >
+              {CONTACT_EMAIL}
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyEmail}
+              aria-label={isRTL ? "نسخ البريد الإلكتروني" : "Copy email address"}
+              title={isRTL ? "نسخ البريد" : "Copy email"}
+              className="tactile-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-black/20 px-1.5 py-0.5 text-[10px] font-medium text-[#FDF4E3]/75 transition-colors hover:border-white/30 hover:text-white"
+            >
+              {copiedEmail ? (
+                <>
+                  <Check className="h-2.5 w-2.5 text-[#40E0D0]" />
+                  <span>{isRTL ? "تم النسخ" : "Copied"}</span>
+                </>
+              ) : (
+                <Copy className="h-2.5 w-2.5" />
+              )}
+            </button>
+          </div>
+        </div>
       </div>
 
       {errorMsg && <p className="mt-1.5 text-[11px] text-rose-200">{errorMsg}</p>}
