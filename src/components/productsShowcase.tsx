@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { Check, Link2 } from "lucide-react";
 import { useLocale } from "@/lib/localeContext";
 import { trackClick } from "@/lib/trackClick";
 import WahbShowcase from "@/components/products/WahbShowcase";
@@ -48,8 +47,6 @@ export default function ProductsShowcase({
   const { isRTL } = useLocale();
   const [product, setProduct] = useState<ProductId>(() => getInitialProductFromUrl(initialProduct));
   const [interestSummary, setInterestSummary] = useState<PublicInterestState>(INITIAL_INTEREST);
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
 
   // Keep active product in sync if deep-linked via prop
   useEffect(() => {
@@ -69,12 +66,6 @@ export default function ProductsShowcase({
   }, [product]);
 
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
     let active = true;
     fetch("/api/product-interest", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -92,35 +83,10 @@ export default function ProductsShowcase({
   const handleProductChange = (next: ProductId) => {
     if (next === product) return;
     setProduct(next);
-    setCopied(false);
     trackClick("product_tab", next);
     const scrollEl = document.getElementById(scrollContainerId);
     if (scrollEl) {
       scrollEl.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handleCopyProductLink = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?product=${product}`;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = shareUrl;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
-      setCopied(true);
-      trackClick("product_copy_link", product);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore clipboard permission errors
     }
   };
 
@@ -243,29 +209,6 @@ export default function ProductsShowcase({
               </BaseTabs.Tab>
             </BaseTabs.List>
           </BaseTabs.Root>
-
-          <span className="h-4 w-px shrink-0 bg-[#40E0D0]/25" aria-hidden="true" />
-
-          <button
-            type="button"
-            onClick={handleCopyProductLink}
-            title={isRTL ? "نسخ رابط هذا المنتج" : "Copy direct link to this product"}
-            aria-label={isRTL ? "نسخ رابط المنتج" : "Copy product link"}
-            className={`tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
-              copied
-                ? "bg-[#40E0D0]/20 text-[#40E0D0]"
-                : "text-[#FDF4E3]/80 hover:bg-[#FDF4E3]/10 hover:text-white"
-            }`}
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Link2 className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="hidden sm:inline">
-              {copied ? (isRTL ? "تم النسخ" : "Copied") : isRTL ? "نسخ الرابط" : "Copy link"}
-            </span>
-          </button>
         </div>
       </div>
 
