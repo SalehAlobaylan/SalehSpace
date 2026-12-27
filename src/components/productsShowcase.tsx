@@ -4,10 +4,16 @@ import { useEffect, useState } from "react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useLocale } from "@/lib/localeContext";
 import { trackClick } from "@/lib/trackClick";
-import WahbShowcase from "@/components/products/WahbShowcase";
+import WahbShowcase, { type WahbAtmosphereState } from "@/components/products/WahbShowcase";
 import SilahShowcase from "@/components/products/SilahShowcase";
-import EmadShowcase from "@/components/products/EmadShowcase";
-import DawhaShowcase from "@/components/products/DawhaShowcase";
+import EmadShowcase, { type EmadAtmosphereState } from "@/components/products/EmadShowcase";
+import DawhaShowcase, { type DawhaAtmosphereState } from "@/components/products/DawhaShowcase";
+import {
+  DawhaArchivalBackdrop,
+  EmadAlloyPearlBackdrop,
+  SilahConnectedGeometryBackdrop,
+  WahbNewsprintBackdrop,
+} from "@/components/products/ArabicEditorialAccents";
 import ProductInterestCard, {
   type ProductId,
   type PublicInterestState,
@@ -47,6 +53,20 @@ export default function ProductsShowcase({
   const { isRTL } = useLocale();
   const [product, setProduct] = useState<ProductId>(() => getInitialProductFromUrl(initialProduct));
   const [interestSummary, setInterestSummary] = useState<PublicInterestState>(INITIAL_INTEREST);
+  const [wahbAtmosphere, setWahbAtmosphere] = useState<WahbAtmosphereState>({
+    mode: "pods",
+    cardIndex: 0,
+    isPlaying: true,
+  });
+  const [emadAtmosphere, setEmadAtmosphere] = useState<EmadAtmosphereState>({
+    biome: "riyadh",
+    showViewshed: true,
+    showWind: true,
+  });
+  const [dawhaAtmosphere, setDawhaAtmosphere] = useState<DawhaAtmosphereState>({
+    activeCapture: "tree",
+    activeTone: "disputed",
+  });
 
   // Keep active product in sync if deep-linked via prop
   useEffect(() => {
@@ -106,69 +126,52 @@ export default function ProductsShowcase({
   return (
     <div
       dir={isRTL ? "rtl" : "ltr"}
-      className="relative min-h-full w-full overflow-x-hidden bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3]"
+      className={`relative min-h-full w-full overflow-x-hidden bg-gradient-to-br from-[#0B7A75] via-[#096E6A] to-[#0E8A84] text-[#FDF4E3] ${
+        isRTL ? "products-ar-canvas" : ""
+      }`}
     >
-      {/* Product-Native Ambient Atmosphere Layers (on SalehSpace's Sunlit Teal Canvas) */}
+      {/* Project-Taste Whisper-Quiet Geometric Backdrops on SalehSpace's Sunlit Teal Canvas */}
       <div
-        aria-hidden="true"
         className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
           isWahb ? "opacity-100" : "opacity-0"
         }`}
-        style={{
-          backgroundImage:
-            "radial-gradient(circle 520px at 82% 24%, rgba(230, 57, 70, 0.16), transparent 68%), radial-gradient(circle 460px at 12% 8%, rgba(255, 183, 3, 0.13), transparent 70%), repeating-linear-gradient(90deg, rgba(253, 244, 227, 0.028) 0px, rgba(253, 244, 227, 0.028) 1px, transparent 1px, transparent 96px)",
-        }}
-      />
+      >
+        <WahbNewsprintBackdrop
+          mode={wahbAtmosphere.mode}
+          cardIndex={wahbAtmosphere.cardIndex}
+          isPlaying={wahbAtmosphere.isPlaying}
+        />
+      </div>
       <div
-        aria-hidden="true"
         className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
           isSilah ? "opacity-100" : "opacity-0"
         }`}
-        style={{
-          backgroundImage:
-            "radial-gradient(circle 540px at 78% 22%, rgba(217, 119, 6, 0.18), transparent 68%), radial-gradient(circle 500px at 14% 85%, rgba(64, 224, 208, 0.14), transparent 70%)",
-        }}
       >
-        {/* Subtle Architectural Constellation Watermark for Silah Legal */}
-        <svg
-          className="absolute top-12 inset-x-0 mx-auto h-[380px] w-full max-w-[1280px] opacity-[0.11]"
-          viewBox="0 0 1200 380"
-          fill="none"
-        >
-          <line x1="90" y1="90" x2="340" y2="170" stroke="#FDF4E3" strokeWidth="1" strokeDasharray="5 6" />
-          <line x1="340" y1="170" x2="620" y2="75" stroke="#fb923c" strokeWidth="1" strokeDasharray="5 6" />
-          <line x1="620" y1="75" x2="910" y2="210" stroke="#FDF4E3" strokeWidth="1" strokeDasharray="5 6" />
-          <line x1="910" y1="210" x2="1120" y2="110" stroke="#fb923c" strokeWidth="1" strokeDasharray="5 6" />
-          <circle cx="90" cy="90" r="3.5" fill="#FDF4E3" />
-          <circle cx="340" cy="170" r="4" fill="#fb923c" />
-          <circle cx="620" cy="75" r="3.5" fill="#FDF4E3" />
-          <circle cx="910" cy="210" r="4.5" fill="#fb923c" />
-          <circle cx="1120" cy="110" r="3.5" fill="#FDF4E3" />
-        </svg>
+        <SilahConnectedGeometryBackdrop />
       </div>
       <div
-        aria-hidden="true"
         className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
           isEmad ? "opacity-100" : "opacity-0"
         }`}
-        style={{
-          backgroundImage:
-            "radial-gradient(circle 520px at 80% 20%, rgba(183, 211, 107, 0.14), transparent 68%), radial-gradient(circle 480px at 14% 78%, rgba(60, 119, 128, 0.22), transparent 70%), linear-gradient(rgba(237, 240, 242, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(237, 240, 242, 0.035) 1px, transparent 1px)",
-          backgroundSize: "100% 100%, 100% 100%, 64px 64px, 64px 64px",
-        }}
-      />
+      >
+        <EmadAlloyPearlBackdrop
+          biome={emadAtmosphere.biome}
+          showViewshed={emadAtmosphere.showViewshed}
+          showWind={emadAtmosphere.showWind}
+        />
+      </div>
       <div
-        aria-hidden="true"
         className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
           isDawha ? "opacity-100" : "opacity-0"
         }`}
-        style={{
-          backgroundImage:
-            "radial-gradient(circle 540px at 82% 18%, rgba(199, 157, 98, 0.2), transparent 68%), radial-gradient(circle 500px at 14% 80%, rgba(153, 68, 56, 0.18), transparent 70%)",
-        }}
-      />
+      >
+        <DawhaArchivalBackdrop
+          activeCapture={dawhaAtmosphere.activeCapture}
+          activeTone={dawhaAtmosphere.activeTone}
+        />
+      </div>
 
-      {/* Floating Switcher (SalehSpace Frosted Teal Shell + Active Product Accent Pill) */}
+      {/* Floating Switcher (Original SalehSpace Frosted Teal Shell + Active Product Accent Pill) */}
       <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-3 pt-3.5 sm:px-4">
         <div className="pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full border border-[#40E0D0]/25 bg-[#054A47]/80 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.28)] backdrop-blur-md">
           <BaseTabs.Root
@@ -190,12 +193,6 @@ export default function ProductsShowcase({
                 {isRTL ? "منصة وهب" : "Wahb"}
               </BaseTabs.Tab>
               <BaseTabs.Tab
-                value="silah"
-                className="tactile-press relative z-10 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-[#FDF4E3]/75 transition-colors hover:text-[#FDF4E3] data-[active]:text-white sm:px-4"
-              >
-                {isRTL ? "صلة القانونية" : "Silah Legal"}
-              </BaseTabs.Tab>
-              <BaseTabs.Tab
                 value="emad"
                 className="tactile-press relative z-10 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-[#FDF4E3]/75 transition-colors hover:text-[#FDF4E3] data-[active]:text-[#B7D36B] sm:px-4"
               >
@@ -207,12 +204,18 @@ export default function ProductsShowcase({
               >
                 {isRTL ? "دَوْحة" : "Dawha"}
               </BaseTabs.Tab>
+              <BaseTabs.Tab
+                value="silah"
+                className="tactile-press relative z-10 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-[#FDF4E3]/75 transition-colors hover:text-[#FDF4E3] data-[active]:text-white sm:px-4"
+              >
+                {isRTL ? "صلة القانونية" : "Silah Legal"}
+              </BaseTabs.Tab>
             </BaseTabs.List>
           </BaseTabs.Root>
         </div>
       </div>
 
-      {/* Product Canvas (negative margin pulls hero neatly under sticky switcher) */}
+      {/* Product Canvas */}
       <div className="relative z-10 -mt-12">
         {(() => {
           const interestBar = (
@@ -227,17 +230,9 @@ export default function ProductsShowcase({
             return (
               <WahbShowcase
                 isRTL={isRTL}
-                onSwitchToSilah={() => handleProductChange("silah")}
+                onSwitchToSilah={() => handleProductChange("emad")}
                 interestBar={interestBar}
-              />
-            );
-          }
-          if (isSilah) {
-            return (
-              <SilahShowcase
-                isRTL={isRTL}
-                onSwitchToNext={() => handleProductChange("emad")}
-                interestBar={interestBar}
+                onAtmosphereChange={setWahbAtmosphere}
               />
             );
           }
@@ -247,13 +242,24 @@ export default function ProductsShowcase({
                 isRTL={isRTL}
                 onSwitchToWahb={() => handleProductChange("dawha")}
                 interestBar={interestBar}
+                onAtmosphereChange={setEmadAtmosphere}
+              />
+            );
+          }
+          if (isDawha) {
+            return (
+              <DawhaShowcase
+                isRTL={isRTL}
+                onSwitchToWahb={() => handleProductChange("silah")}
+                interestBar={interestBar}
+                onAtmosphereChange={setDawhaAtmosphere}
               />
             );
           }
           return (
-            <DawhaShowcase
+            <SilahShowcase
               isRTL={isRTL}
-              onSwitchToWahb={() => handleProductChange("wahb")}
+              onSwitchToNext={() => handleProductChange("wahb")}
               interestBar={interestBar}
             />
           );

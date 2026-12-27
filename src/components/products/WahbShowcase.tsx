@@ -24,10 +24,17 @@ import {
   X,
 } from "lucide-react";
 
+export interface WahbAtmosphereState {
+  mode: "pods" | "news";
+  cardIndex: number;
+  isPlaying: boolean;
+}
+
 interface WahbShowcaseProps {
   isRTL: boolean;
   onSwitchToSilah: () => void;
   interestBar?: React.ReactNode;
+  onAtmosphereChange?: (state: WahbAtmosphereState) => void;
 }
 
 const PODS_CARDS = {
@@ -36,15 +43,15 @@ const PODS_CARDS = {
       show: "أروقة",
       network: "إذاعة مختلف",
       badge: "بودكاست",
-      title: "لماذا تعلّمك الكتابة ما لا تعلّمك الحياة",
+      title: "لماذا تعلمك الكتابة ما لا تعلمك الحياة",
       meta: "حلقة جديدة · ٤٧:٣١",
       elapsed: "١٦:٠٩",
       total: "٤٧:٣١",
       baseProgress: 34,
       transcript: [
-        "المشكلة ليست في قلة الأفكار التي تمرّ بنا يومياً،",
+        "المشكلة ليست في قلة الأفكار التي تمر بنا يومياً،",
         "بل في أننا نتركها تعبر دون أن نمنحها شكلاً واضحاً.",
-        "الكتابةُ تجبر الفكرة أن تقف أمامك بصدق.",
+        "الكتابة تجبر الفكرة على أن تقف أمامك بصدق.",
       ],
       bg: "radial-gradient(circle at 25% 20%, rgba(230,57,70,0.38), transparent 52%), linear-gradient(180deg, #1d1516 0%, #0d0d0d 100%)",
     },
@@ -58,9 +65,9 @@ const PODS_CARDS = {
       total: "٣٦:٢٢",
       baseProgress: 62,
       transcript: [
-        "المسافة بين الفكرة الجيدة وأوّل خطوة حقيقية",
-        "أقصر بكثير ممّا نتخيّل حين نبدأ بنسخة صغيرة،",
-        "ونترك السوق الحقيقي يعلّمنا الخطوة التالية.",
+        "المسافة بين الفكرة الجيدة وأول خطوة حقيقية",
+        "أقصر بكثير مما نتخيل حين نبدأ بنسخة صغيرة،",
+        "ونترك السوق الحقيقي يعلمنا الخطوة التالية.",
       ],
       bg: "radial-gradient(circle at 75% 22%, rgba(212,163,83,0.32), transparent 50%), linear-gradient(180deg, #171a20 0%, #0d0f13 100%)",
     },
@@ -76,7 +83,7 @@ const PODS_CARDS = {
       transcript: [
         "هل نملك وقتنا فعلاً، أم يملكه زحام يومنا؟",
         "حين تستعيد نصف ساعة هادئة كل صباح،",
-        "يتغيّر إيقاع اليوم كلّه دون أن تشعر.",
+        "يتغير إيقاع اليوم كله دون أن تشعر.",
       ],
       bg: "radial-gradient(circle at 50% 18%, rgba(230,57,70,0.28), transparent 48%), linear-gradient(180deg, #1f1916 0%, #0e0d0d 100%)",
     },
@@ -138,34 +145,34 @@ const NEWS_CARDS = {
     {
       eyebrow: "الأخبار",
       date: "١٢ نوفمبر ٢٠٢٦",
-      title: "السعودية توقّع اتّفاقاً تاريخياً",
-      sub: "قراءةٌ مختارة، من مصادر موثوقة، في ثلاث دقائق.",
+      title: "السعودية توقع اتفاقاً تاريخياً",
+      sub: "قراءة مختارة، من مصادر موثوقة، في ثلاث دقائق.",
       meta: "REUTERS · ٣ د قراءة",
       related: [
         { idx: "٠٢", title: "الرياض تعلن حزمةً جديدةً للابتكار", meta: "اقتصاد · ٤ دقائق" },
-        { idx: "٠٣", title: "مشاريع الطاقة المتجددة تتوسّع", meta: "بيئة · ٦ دقائق" },
+        { idx: "٠٣", title: "مشاريع الطاقة المتجددة تتوسع", meta: "بيئة · ٦ دقائق" },
       ],
     },
     {
       eyebrow: "البيئة",
       date: "اليوم",
-      title: "مشاريعُ الطاقة تفتح أفقاً جديداً",
-      sub: "ما الذي يتغيّر في المدن حين تصبح الطاقة أنظف؟",
+      title: "مشاريع الطاقة تفتح أفقاً جديداً",
+      sub: "ما الذي يتغير في المدن حين تصبح الطاقة أنظف؟",
       meta: "ARAB NEWS · ٤ د قراءة",
       related: [
-        { idx: "٠٢", title: "محطات شمسية تدعم نموّ الصناعات", meta: "طاقة · ٥ دقائق" },
+        { idx: "٠٢", title: "محطات شمسية تدعم نمو الصناعات", meta: "طاقة · ٥ دقائق" },
         { idx: "٠٣", title: "مبادرات جديدة لخفض الانبعاثات", meta: "مناخ · ٣ دقائق" },
       ],
     },
     {
       eyebrow: "مجتمع",
       date: "١١ نوفمبر ٢٠٢٦",
-      title: "النقل الذكيّ يعيد رسم المدينة",
-      sub: "رحلات أقصر، ومدنٌ أقرب إلى ناسها.",
+      title: "النقل الذكي يعيد رسم المدينة",
+      sub: "رحلات أقصر، ومدن أقرب إلى ناسها.",
       meta: "SPA · ٣ د قراءة",
       related: [
-        { idx: "٠٢", title: "مساراتٌ جديدة تصل الأحياء ببعضها", meta: "مدن · ٤ دقائق" },
-        { idx: "٠٣", title: "تصميم حضريّ يقدّم المشاة أولاً", meta: "حياة · ٦ دقائق" },
+        { idx: "٠٢", title: "مسارات جديدة تربط الأحياء بعضها ببعض", meta: "مدن · ٤ دقائق" },
+        { idx: "٠٣", title: "تصميم حضري يقدم المشاة أولاً", meta: "حياة · ٦ دقائق" },
       ],
     },
   ],
@@ -220,8 +227,8 @@ const CHAPTERS = {
       num: "الفصل ٠٢",
       time: "٠٩:٤٨",
       range: "٢٨:١٥ — ٣٨:٠٣",
-      title: "حين تتغيّر المدينة",
-      quote: "«التحوّل العمراني ليس حجراً فقط، بل إيقاعاً جديداً للقاء الناس.»",
+      title: "حين تتغير المدينة",
+      quote: "«التحول العمراني ليس حجراً فقط، بل إيقاع جديد للقاء الناس.»",
       source: "مِداد · من الحلقة نفسها",
     },
     {
@@ -264,11 +271,20 @@ const CHAPTERS = {
 const WAVE_BARS = [35, 65, 90, 50, 80, 100, 55, 75, 45, 85, 60, 40, 72, 95, 58, 82, 48, 68];
 const SLIDE_HEIGHT = 524;
 
-export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: WahbShowcaseProps) {
+export default function WahbShowcase({
+  isRTL,
+  onSwitchToSilah,
+  interestBar,
+  onAtmosphereChange,
+}: WahbShowcaseProps) {
   const lang = isRTL ? "ar" : "en";
   const [phoneView, setPhoneView] = useState<"pods" | "news">("pods");
   const [cardIdx, setCardIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+
+  useEffect(() => {
+    onAtmosphereChange?.({ mode: phoneView, cardIndex: cardIdx, isPlaying });
+  }, [phoneView, cardIdx, isPlaying, onAtmosphereChange]);
   const [playTick, setPlayTick] = useState(0);
   const [savedCards, setSavedCards] = useState<Record<string, boolean>>({});
   const [phoneToast, setPhoneToast] = useState<string | null>(null);
@@ -429,7 +445,7 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
           ? "تم الحفظ في مكتبتك"
           : "Saved to your library"
         : isRTL
-          ? "أُزيل من المحفوظات"
+          ? "أزيل من المحفوظات"
           : "Removed from saved"
     );
   };
@@ -441,69 +457,69 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
   const copy = isRTL
     ? {
         pill: "منصة صوت وأخبار · ٢٠٢٦",
-        titleLine1: "تطبيقُ تقليبٍ للصوتيّات",
-        titleAccent: "والموجَزات الإخباريّة.",
-        sub: "خلاصةٌ يوميّةٌ من البودكاست والأخبار القصيرة — مُختارةٌ بعنايةٍ للأذن العربيّة، تُقرأ كما تُسمَع، وتُحفظ كما تُروى. كلّ المحتوى في مكانٍ واحد، عمودياً، بلا ضوضاء.",
+        titleLine1: "تجربة تقليب للصوتيات",
+        titleAccent: "والموجزات الإخبارية.",
+        sub: "خلاصة يومية من البودكاست والأخبار القصيرة، مختارة بعناية للأذن العربية؛ تقرؤها كما تسمعها، وتحفظها كما تروى. كل المحتوى في مكان واحد، بتقليب عمودي سلس وبلا ضوضاء.",
         ctaPrimary: "زيارة وهب",
         tabPods: "سمعيات",
         tabNews: "الأخبار",
-        liveLabel: "نصّ حيّ متزامن",
+        liveLabel: "نص حي متزامن",
         pausedLabel: "متوقف مؤقتاً",
-        annotsPods: ["نص حيّ متزامن", "تشغيل خلفي مستمر", "تمرير عمودي فوري"],
-        annotsNews: ["تغطيات مجمّعة", "قراءة في ٣ دقائق", "سياق كامل في شريحة واحدة"],
-        methodEyebrow: "من المصدرِ إلى المعنى",
-        methodLead: "فصولٌ تستحقّ الإصغاء، وقصصٌ تستحقّ الفهم — في خلاصةٍ واحدةٍ تُكتشف بنظام التقليب.",
-        podsFlowTag: "٠١ — PODS · خلاصةٌ صوتيّة",
-        podsFlowTitle: "من الحلقةِ إلى ما يستحقّ الإصغاء.",
-        podsFlowDesc: "محتوى صوتيّ أولاً، في مقاطع وفصولٍ تُشغّل فوراً وتُكتشف بنظام التقليب مع نصّ حيّ متزامن.",
+        annotsPods: ["نص حي متزامن", "تشغيل خلفي مستمر", "تقليب عمودي فوري"],
+        annotsNews: ["تغطيات مجمعة", "قراءة في ٣ دقائق", "سياق كامل في شريحة واحدة"],
+        methodEyebrow: "من المصدر إلى المعنى",
+        methodLead: "فصول تستحق الإصغاء، وقصص تستحق الفهم — في خلاصة واحدة تتنقل بينها بالتقليب.",
+        podsFlowTag: "٠١ — PODS · خلاصة صوتية",
+        podsFlowTitle: "من الحلقة إلى ما يستحق الإصغاء.",
+        podsFlowDesc: "تجربة صوتية في المقام الأول، تقدم مقاطع وفصولاً تعمل فور ظهورها، مع نص متزامن وتقليب عمودي سلس.",
         podsSourceLabel: "المصدر",
-        podsSourceTitle: "حلقةٌ أطول · ٤١:٠٧",
-        podsConnector: "يقرّب",
+        podsSourceTitle: "حلقة كاملة · ٤١:٠٧",
+        podsConnector: "يستخلص",
         podsOutputLabel: "سمعيات",
-        podsOutputTitle: "فصلٌ فوريّ · ٠٨:٣٢",
-        newsFlowTag: "٠٢ — NEWS · خلاصةٌ إخباريّة",
+        podsOutputTitle: "فصل مركز · ٠٨:٣٢",
+        newsFlowTag: "٠٢ — NEWS · خلاصة إخبارية",
         newsFlowTitle: "من العناوين إلى القصة.",
-        newsFlowDesc: "نجمع التغطيات المتصلة والعناوين ذات الصلة في شريحةٍ واحدة، لتقرأ الحدث ضمن سياقه.",
+        newsFlowDesc: "نجمع التغطيات المتصلة والعناوين ذات الصلة في شريحة واحدة، لتقرأ الحدث ضمن سياقه.",
         newsToggleNoise: "اعرض العناوين المتفرقة",
         newsToggleSignal: "اجمعها في شريحة وهب",
-        newsSources: ["زاويةٌ أولى · عاجل", "تفاصيلُ جديدة · تحديث", "خلفيةٌ وسياق · تحليل"],
-        newsOutputLabel: "شريحةٌ قصصيّة واحدة",
-        newsOutputTitle: "قصةٌ رئيسية + تغطيات مرتبطة في ٣ دقائق",
+        newsSources: ["زاوية أولى · عاجل", "تفاصيل جديدة · تحديث", "خلفية وسياق · تحليل"],
+        newsOutputLabel: "بطاقة خبرية متكاملة",
+        newsOutputTitle: "قصة رئيسية + تغطيات مرتبطة في ٣ دقائق",
         actions: ["استمع", "اقرأ", "احفظ", "شارك"],
-        chaptersEyebrow: "الحلقات الطويلة · محرّك التجزئة الذكي",
-        chaptersTitle: "لا يلزم أن تبدأ من أوّل الحلقة.",
+        chaptersEyebrow: "الحلقات الطويلة · محرك التجزئة الذكي",
+        chaptersTitle: "لا يلزم أن تبدأ من أول الحلقة.",
         chaptersSub:
-          "حين تطول الحلقة، لا تحتاج إلى أن تأخذها كلّها دفعةً واحدة. اضغط على أي فصل لترى موقعه الحقيقي داخل الحلقة الكاملة وتقرأ مقتطفه فوراً.",
+          "حين تطول الحلقة، لا يلزم أن تستمع إليها كلها دفعةً واحدة. اختر أي فصل لترى موضعه في مسار الحلقة وتقرأ مقتطفه فوراً.",
         parentShow: "مِداد · بودكاست",
-        parentTitle: "أصواتٌ لا تمرّ عابرة",
-        parentMeta: "حلقةٌ كاملة · ١:١٤:٣٠",
+        parentTitle: "أصوات لا تمر عابرة",
+        parentMeta: "حلقة كاملة · ١:١٤:٣٠",
         chaptersCaption: "اختر فصلاً لتحديد موقعه داخل الخط الزمني",
-        motto: "لكلّ مقطعٍ امتدادُه، ولكلّ خبرٍ سياقُه.",
+        motto: "لكل مقطع امتداده، ولكل خبر سياقه.",
         consoleEyebrow: "٠٤ — واجهة إدارة المنصة · PLATFORM CONSOLE",
-        consoleTitle: "غرفةُ القيادةِ التي تُشغّل وهب خلف الكواليس.",
+        consoleTitle: "غرفة القيادة التي تدير وهب خلف الكواليس.",
         consoleSub:
-          "واجهةٌ موحّدة تُدير كلّ ما يقف خلف التجربة الهادئة للمستمع — من سحب المصادر والتفريغ الصوتي العربي إلى مراقبة المعالجة وجاهزية البثّ اليومي.",
+          "لوحة تحكم موحدة تضبط كل تفاصيل التجربة الهادئة للمستمع — من جلب المصادر والتفريغ الصوتي العربي، إلى متابعة المعالجة وضمان جاهزية النشر اليومي.",
         consoleZoomHint: "تكبير الواجهة",
         consoleClose: "إغلاق",
         consoleImgAlt: "واجهة لوحة إدارة منصة وهب",
         consoleHighlights: [
           {
-            title: "تحكّم موحّد بالمصادر والوسائط",
-            desc: "تنظيم الحلقات والقنوات العربية ومتابعة حالة كلّ مقطع من شاشة واحدة.",
+            title: "تحكم موحد بالمصادر والوسائط",
+            desc: "تنظيم الحلقات والقنوات العربية ومتابعة حالة كل مقطع من شاشة واحدة.",
           },
           {
             title: "تفريغ عربي آلي وضبط جودة",
             desc: "تحويل الصوت إلى نصوص متزامنة وفصول مكتملة قبل وصولها إلى الخلاصة.",
           },
           {
-            title: "إشراف فوري على خطّ النشر",
-            desc: "رؤية واضحة للمعالجة الحية والجاهزية لضمان تدفّق يومي بلا انقطاع.",
+            title: "إشراف فوري على خط النشر",
+            desc: "رؤية واضحة للمعالجة الحية والجاهزية لضمان تدفق يومي بلا انقطاع.",
           },
         ],
-        stackLabel: "البنية الأساسية (ذكاء اصطناعي يعمل وقت الكتابة)",
+        stackLabel: "البنية التقنية (معالجة مسبقة بالذكاء الاصطناعي)",
         stack: ["Expo / React Native", "Next.js 16", "Go", "FastAPI", "Qwen3 Arabic AI", "TanStack Start"],
         switchPrompt: "المنتج التالي",
-        switchCta: "استكشف صلة القانونية",
+        switchCta: "استكشف منصة عِماد (C4I)",
       }
     : {
         pill: "ARABIC AUDIO & NEWS · 2026",
@@ -569,7 +585,7 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
         stackLabel: "CORE ARCHITECTURE (WRITE-TIME ARABIC AI)",
         stack: ["Expo / React Native", "Next.js 16", "Go", "FastAPI", "Qwen3 Arabic AI", "TanStack Start"],
         switchPrompt: "NEXT PRODUCT",
-        switchCta: "Explore Silah Legal",
+        switchCta: "Explore EMAD C4I",
       };
 
   const annots = phoneView === "pods" ? copy.annotsPods : copy.annotsNews;
@@ -1165,7 +1181,7 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
               <span>
                 {isRTL
                   ? autoSwipe
-                    ? "تقليب تلقائي مفعّل · اسحب للتجربة"
+                    ? "تقليب تلقائي مفعل · اسحب للتجربة"
                     : "تشغيل التقليب التلقائي"
                   : autoSwipe
                     ? "Auto-swipe live · Drag or scroll"
@@ -1493,7 +1509,7 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
             >
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="font-mono text-[10.5px] font-bold text-[#ff858d]">
-                  0{idx + 1}
+                  {isRTL ? ["٠١", "٠٢", "٠٣"][idx] : `0${idx + 1}`}
                 </span>
                 <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
               </div>
@@ -1576,7 +1592,7 @@ export default function WahbShowcase({ isRTL, onSwitchToSilah, interestBar }: Wa
           <button
             type="button"
             onClick={onSwitchToSilah}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#D97706] hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#B7D36B] hover:text-white"
           >
             <span className="text-[#FDF4E3]/60">{copy.switchPrompt}:</span>
             <span>{copy.switchCta}</span>

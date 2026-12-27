@@ -532,6 +532,79 @@ body {
   animation: voteCountDown 200ms var(--ease-out-expo) both;
 }
 
+/* =========================================================================
+   NATIVE ARABIC EDITORIAL TYPOGRAPHY (Scoped to Products RTL Canvas)
+   ========================================================================= */
+.products-ar-canvas *:not([dir="ltr"]):not([dir="ltr"] *):not(.font-mono):not(code) {
+  letter-spacing: 0 !important;
+}
+
+.products-ar-canvas h1 {
+  line-height: 1.26 !important;
+}
+
+.products-ar-canvas h2 {
+  line-height: 1.35 !important;
+}
+
+.products-ar-canvas section > p,
+.products-ar-canvas section > div > p,
+.products-ar-canvas article > p,
+.products-ar-canvas article > div > p {
+  line-height: 1.78;
+}
+
+/* =========================================================================
+   WAHB AMBIENT RIBBON MOTION (Restrained, Zero-Bounce, per audio-scene-v1)
+   ========================================================================= */
+@keyframes wahbRibbonDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-14deg);
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) rotate(-11deg);
+  }
+}
+
+@keyframes wahbRibbonDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(11deg);
+  }
+  50% {
+    transform: translate3d(-16px, 10px, 0) rotate(8deg);
+  }
+}
+
+.wahb-ribbon-a {
+  animation: wahbRibbonDriftA 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.wahb-ribbon-b {
+  animation: wahbRibbonDriftB 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.wahb-ribbon-paused {
+  animation-play-state: paused;
+}
+
+/* =========================================================================
+   EMAD RESTRAINED RADAR RANGE BREATHING (Zero neon sweep, engineering pace)
+   ========================================================================= */
+@keyframes emadRangePulse {
+  0%, 100% {
+    opacity: 0.24;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+.emad-radar-ring {
+  animation: emadRangePulse 7s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bui-tab-indicator,
   .bui-drawer-backdrop,
@@ -552,7 +625,10 @@ body {
   .vote-unvote-float,
   .vote-unvote-settle,
   .vote-count-up,
-  .vote-count-down {
+  .vote-count-down,
+  .wahb-ribbon-a,
+  .wahb-ribbon-b,
+  .emad-radar-ring {
     animation: none !important;
   }
 }

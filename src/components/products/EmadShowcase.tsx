@@ -14,22 +14,40 @@ import {
 } from "lucide-react";
 import EmadLiveMapLoop from "@/components/products/EmadLiveMapLoop";
 
+
+export type BiomeId = "riyadh" | "asir" | "jeddah" | "jubail";
+
+export interface EmadAtmosphereState {
+  biome: BiomeId;
+  showViewshed: boolean;
+  showWind: boolean;
+}
+
 interface EmadShowcaseProps {
   isRTL: boolean;
   onSwitchToWahb: () => void;
   interestBar?: React.ReactNode;
+  onAtmosphereChange?: (state: EmadAtmosphereState) => void;
 }
 
-type BiomeId = "riyadh" | "asir" | "jeddah" | "jubail";
 type PolicyId = "greedy" | "combinatorial" | "ai";
 type ZoomedSim = "coverage" | "salvo" | "mapcutout" | null;
 
-export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: EmadShowcaseProps) {
+export default function EmadShowcase({
+  isRTL,
+  onSwitchToWahb,
+  interestBar,
+  onAtmosphereChange,
+}: EmadShowcaseProps) {
   // Section 01: Interactive 3D Saudi Biome & Mapping Viewport
   const [biome, setBiome] = useState<BiomeId>("riyadh");
   const [showBuildings, setShowBuildings] = useState(true);
   const [showWind, setShowWind] = useState(true);
   const [showViewshed, setShowViewshed] = useState(true);
+
+  useEffect(() => {
+    onAtmosphereChange?.({ biome, showViewshed, showWind });
+  }, [biome, showViewshed, showWind, onAtmosphereChange]);
 
   // Section 03: Interactive 3D Salvo Defense Policy Comparison
   const [policy, setPolicy] = useState<PolicyId>("combinatorial");
@@ -51,11 +69,11 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
         wordmark: "عِماد",
         wordmarkEn: "EMAD",
         eyebrow: "منظومة دفاعية واستخباراتية · C4I",
-        titleLine1: "منظومةٌ دفاعيّة واستخباراتيّة",
+        titleLine1: "منظومة دفاعية واستخباراتية",
         titleAccent: "متكاملة بالخرائط والمحاكاة.",
-        sub: "منصة جغرافية ومحرّك محاكاة ثلاثي الأبعاد لبيئات المملكة الحقيقية — تجمع تضاريس Copernicus DSM والمباني ثلاثية الأبعاد وتيارات الرياح الحيّة مع تحسين تغطية المستشعرات ومحاكاة الدفاع الطبقي.",
+        sub: "منصة جغرافية ومحرك محاكاة ثلاثي الأبعاد لبيئات المملكة الفعلية — تجمع تضاريس Copernicus DSM والمباني ثلاثية الأبعاد وتيارات الرياح المباشرة، مع تحسين تغطية المستشعرات ومحاكاة الدفاع الجوي الطبقي.",
         ctaPrimary: "استكشف المحاكاة والخرائط",
-        trust: "بيئات سعودية موثّقة · الرياض · عسير · جدة · الجبيل",
+        trust: "بيئات سعودية موثقة · الرياض · عسير · جدة · الجبيل",
         heroMap: {
           title: "عِماد · مستعرض الخرائط والبيئات ثلاثية الأبعاد",
           badge: "3D TERRAIN · MAPLIBRE + THREE.JS",
@@ -66,17 +84,17 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
           },
           biomes: {
             riyadh: {
-              label: "الرياض · 24 كم",
+              label: "الرياض · ٢٤ كم",
               coords: "24.7136° N, 46.6753° E",
               elevation: "590m – 685m",
               terrainType: "بيئة حضرية كثيفة · مباني GHS-OBAT + OSM",
-              highlight: "تحليل حجب المباني العالية وتغطية الممرّات الحضرية",
+              highlight: "تحليل حجب المباني العالية وتغطية الممرات الحضرية",
             },
             asir: {
-              label: "عسير · 30 كم",
+              label: "عسير · ٣٠ كم",
               coords: "18.2164° N, 42.5053° E",
               elevation: "1,120m – 2,980m",
-              terrainType: "مرتفعات جبلية حادّة · Copernicus GLO-30 DSM",
+              terrainType: "مرتفعات جبلية حادة · Copernicus GLO-30 DSM",
               highlight: "كشف الظلال الرادارية والممرات المخفية خلف السلاسل الجبلية",
             },
             jeddah: {
@@ -87,7 +105,7 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
               highlight: "دمج التضاريس الساحلية والأعماق البحرية مع الممرات الجوية",
             },
             jubail: {
-              label: "الجبيل · 30 كم",
+              label: "الجبيل · ٣٠ كم",
               coords: "27.0112° N, 49.6583° E",
               elevation: "-45m – 38m",
               terrainType: "ساحل صناعي استراتيجي · بيانات طرق ومنشآت",
@@ -101,24 +119,24 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
           },
         },
         sensor: {
-          eyebrow: "٠١ — محرّك التغطية ثلاثية الأبعاد · SENSOR COVERAGE",
-          title: "اكشف النقاط العمياء قبل أن تُستغلّ.",
-          sub: "يحسب عِماد أدنى ارتفاع قابل للرصد (AGL) فوق التضاريس والمباني الحقيقية، ويكشف المسار الخفي الأقل رصداً تلقائياً، ثم يوزّع المستشعرات لإغلاق الثغرات بضغطة واحدة.",
-          altLabel: "شريحة الارتفاع (AGL)",
-          btnOptimize: "تفعيل التوزيع المُحسّن",
+          eyebrow: "٠١ — محرك التغطية ثلاثية الأبعاد · SENSOR COVERAGE",
+          title: "اكشف النقاط العمياء قبل استغلالها.",
+          sub: "يحسب عِماد أدنى ارتفاع قابل للرصد (AGL) فوق التضاريس والمباني الفعلية، ويكشف المسار الخفي الأقل رصداً تلقائياً، ثم يوزع المستشعرات لإغلاق الثغرات بضغطة واحدة.",
+          altLabel: "مستوى الارتفاع (AGL)",
+          btnOptimize: "تفعيل التوزيع المحسن",
           btnReset: "عرض قبل التحسين",
           btnDust: "عاصفة غبارية (CAMS)",
-          stealthOpen: "مسار تسلّل مكشوف (نقطة عمياء)",
+          stealthOpen: "مسار تسلل مكشوف (نقطة عمياء)",
           stealthSealed: "تم إغلاق المسار الخفي بالكامل",
           metrics: {
-            coverage: "نسبة التغطية الفعّالة",
+            coverage: "نسبة التغطية الفعالة",
             blindSpots: "الثغرات الحرجة",
             modalities: "أثر الغبار على EO/IR",
           },
           cards: [
             {
               title: "رادار ثلاثي الأبعاد",
-              desc: "انكسار الأرض 4/3، حجب التضاريس وأسطح المباني، ومقاومة التشويش الإلكتروني (EW).",
+              desc: "محاكاة انكسار الموجات (نموذج ٤/٣)، وحجب التضاريس وأسطح المباني، ومقاومة التشويش الإلكتروني (EW).",
             },
             {
               title: "رصد بصري وحراري EO/IR",
@@ -133,48 +151,48 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
         salvo: {
           eyebrow: "٠٢ — محاكاة الدفاع الطبقي ثلاثية الأبعاد · SALVO DEFENSE",
           title: "موجات تهديد متزامنة، وقرار اعتراض محسوب.",
-          sub: "محاكاة ثلاثية الأبعاد لاعتراض موجات مختلطة من الطائرات المسيّرة وصواريخ الكروز والبالستي والأهداف الخداعية — مع حماية الطيران المدني عبر أسطوانات حظر إطلاق النار (HOLD_FIRE) وتقييم أثر الشظايا والطرق.",
+          sub: "محاكاة ثلاثية الأبعاد لاعتراض موجات مختلطة من الطائرات المسيرة وصواريخ الكروز والبالستي والأهداف الخداعية — مع حماية الطيران المدني عبر أسطوانات حظر إطلاق النار (HOLD_FIRE) وتقييم أثر الشظايا والطرق.",
           policyLabel: "قارن سياسات الاعتراض والتخصيص (WTA)",
           policies: {
             greedy: {
-              label: "التفاعل المباشر (Baseline)",
-              interceptRate: "78%",
-              decoysRejected: "1 / 4",
-              civilianSafety: "100% آمن",
+              label: "الاستجابة المباشرة (Baseline)",
+              interceptRate: "٧٨٪",
+              decoysRejected: "١ / ٤",
+              civilianSafety: "١٠٠٪ آمن",
               costEfficiency: "استنزاف مرتفع",
-              summary: "يطلق على أول هدف يظهر فوراً — فيُهدر صواريخ الطبقة الأولى على أهداف خداعية ومسيّرات منخفضة التكلفة.",
+              summary: "يطلق على أول هدف يظهر فوراً — فيهدر صواريخ الطبقة الأولى على أهداف خداعية ومسيرات منخفضة التكلفة.",
               mags: [28, 45, 70],
             },
             combinatorial: {
               label: "التحسين التوافقي (WTA)",
-              interceptRate: "96%",
-              decoysRejected: "4 / 4",
-              civilianSafety: "100% آمن",
-              costEfficiency: "توفير 61%",
-              summary: "يطابق كل تهديد بالطبقة الأنسب تكلفةً ومدىً، ويرفض الأهداف الخداعية، ويراعي أسطوانات الطيران المدني والكثافة السكانية.",
+              interceptRate: "٩٦٪",
+              decoysRejected: "٤ / ٤",
+              civilianSafety: "١٠٠٪ آمن",
+              costEfficiency: "توفير ٦١٪",
+              summary: "يطابق كل تهديد بالطبقة الأنسب تكلفةً ومدًى، ويرفض الأهداف الخداعية، ويراعي أسطوانات الطيران المدني والكثافة السكانية.",
               mags: [76, 68, 82],
             },
             ai: {
               label: "سياسة الذكاء الاصطناعي (RL)",
-              interceptRate: "94%",
-              decoysRejected: "4 / 4",
-              civilianSafety: "100% آمن",
-              costEfficiency: "توفير 58%",
-              summary: "نموذج تعلّم معزّز يعمل على الرصد المدمج فقط دون الاطلاع على الحقيقة المخفية، باستجابة فورية تحت ضغط الموجات الكثيفة.",
+              interceptRate: "٩٤٪",
+              decoysRejected: "٤ / ٤",
+              civilianSafety: "١٠٠٪ آمن",
+              costEfficiency: "توفير ٥٨٪",
+              summary: "نموذج تعلم معزز يعتمد على بيانات الرصد المدمجة وحدها دون الاطلاع على المعطيات الفعلية المخفية، مع استجابة فورية تحت ضغط الموجات الكثيفة.",
               mags: [72, 74, 78],
             },
           },
           legend: {
             ballistic: "بالستي عالي المسار",
             cruise: "كروز منخفض",
-            uav: "سرب مسيّرات",
+            uav: "سرب مسيرات",
             decoy: "هدف خداعي (مرفوض)",
             civilian: "طيران مدني · HOLD_FIRE",
           },
           tiers: [
-            { name: "الطبقة 1 · SAM", range: "مدى 14 كم · بالستي" },
-            { name: "الطبقة 2 · SHORAD", range: "مدى 7 كم · كروز ومسيّرات" },
-            { name: "الطبقة 3 · دفاع نقطي", range: "مدى 2.2 كم · حماية قريبة" },
+            { name: "الطبقة ١ · SAM", range: "مدى ١٤ كم · بالستي" },
+            { name: "الطبقة ٢ · SHORAD", range: "مدى ٧ كم · كروز ومسيرات" },
+            { name: "الطبقة ٣ · دفاع نقطي", range: "مدى ٢٫٢ كم · حماية قريبة" },
           ],
           kpis: {
             intercept: "نسبة الاعتراض",
@@ -184,42 +202,42 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
           },
         },
         mapCutout: {
-          eyebrow: "٠٣ — الخريطة كلوحة عمليات حيّة · MAP-AS-DASHBOARD",
-          title: "كل طبقة رصد حيّة، مباشرةً فوق الخريطة ثلاثية الأبعاد.",
-          sub: "اقتطاع إقليمي ثلاثي الأبعاد للمملكة يعرض تجمّعات الحضور السداسية وفجوات AIS البحرية والمناطق المعوَّقة، مع عدسة Atmos للرياح والغبار وشريط إعادة تشغيل يمتد لخمسة أشهر دون مغادرة الخريطة.",
+          eyebrow: "٠٣ — الخريطة كلوحة عمليات متكاملة · MAP-AS-DASHBOARD",
+          title: "كل طبقات الرصد المباشر، فوق خريطة ثلاثية الأبعاد واحدة.",
+          sub: "نموذج إقليمي ثلاثي الأبعاد للمملكة يعرض كثافة التواجد بشبكة سداسية، وفجوات التتبع البحري (AIS)، والمناطق المحجوبة، مع عدسة Atmos لقياس الرياح والغبار وشريط زمني لاستعراض خمسة أشهر دون مغادرة الخريطة.",
           cards: [
             {
-              title: "اقتطاع إقليمي ثلاثي الأبعاد",
-              desc: "عزل النطاق السعودي على كرة أرضية مائلة مع تجمّعات حضور سداسية وحدود مناطق المراقبة الحيّة.",
+              title: "عرض إقليمي ثلاثي الأبعاد",
+              desc: "إبراز النطاق الجغرافي للمملكة على مجسم أرضي ثلاثي الأبعاد، مع خرائط كثافة سداسية وحدود مناطق المراقبة المباشرة.",
             },
             {
-              title: "عدسة Atmos المثبّتة",
-              desc: "عدسة دائرية تفاعلية تقيس تيارات الرياح (4.4 م/ث @ 102°) ومدى الرؤية وتركيز الغبار في الموقع.",
+              title: "عدسة Atmos للرصد الجوي",
+              desc: "عدسة تفاعلية تقيس سرعة الرياح واتجاهها (٤٫٤ م/ث · ١٠٢°)، ومدى الرؤية، وتركيز الغبار في الموقع المحدد.",
             },
             {
-              title: "إعادة التشغيل الزمني لـ 5 أشهر",
-              desc: "تصفّح تاريخ الرصد وفجوات AIS وتنبيهات Watchbox بسلاسة عبر شريط التوقيت السفلي.",
+              title: "استعراض السجل الزمني لخمسة أشهر",
+              desc: "تصفح سجل الرصد وفجوات AIS وتنبيهات المراقبة بسلاسة عبر الشريط الزمني السفلي.",
             },
           ],
         },
         bridge: [
           {
-            num: "01",
+            num: "٠١",
             tag: "منظومة الخرائط والبيانات المكانية",
-            title: "أساس جغرافي مملوك وعالي الدقة",
+            title: "بنية جغرافية مستقلة وعالية الدقة",
             desc: "خرائط MapLibre مع طبقات Deck.gl ثلاثية الأبعاد، وتضاريس Copernicus GLO-30، وأعماق GEBCO البحرية، وبيانات أماكن وطرق مفتوحة داخل PostGIS تعمل حتى دون اتصال.",
           },
           {
-            num: "02",
+            num: "٠٢",
             tag: "تكامل سلس بين التغطية والمحاكاة",
             title: "تصدير الشبكة بضغطة واحدة إلى ساحة المحاكاة",
-            desc: "تُصدّر شبكة المستشعرات المُحسّنة مباشرة إلى محرّك الدفاع الطبقي ثلاثي الأبعاد مع عزل صارم بين الحقيقة المخفية وما ترصده المستشعرات فعلياً.",
+            desc: "تنتقل شبكة المستشعرات المحسنة مباشرةً إلى محرك الدفاع الطبقي ثلاثي الأبعاد، مع فصل صارم بين الواقع الميداني وما ترصده المستشعرات فعلياً.",
           },
         ],
-        stackLabel: "محرّكات الخرائط والمحاكاة",
+        stackLabel: "محركات الخرائط والمحاكاة",
         stack: ["Three.js", "MapLibre GL", "Deck.gl", "PostGIS", "Copernicus DSM", "Go + Python Hub"],
         switchPrompt: "المنتج التالي",
-        switchCta: "استكشف منصة وهب",
+        switchCta: "استكشف منصة دَوْحة",
       }
     : {
         wordmark: "EMAD",
@@ -393,7 +411,7 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
         stackLabel: "MAPPING & 3D SIMULATION STACK",
         stack: ["Three.js", "MapLibre GL", "Deck.gl", "PostGIS", "Copernicus DSM", "Go + Python Hub"],
         switchPrompt: "NEXT PRODUCT",
-        switchCta: "Explore Wahb",
+        switchCta: "Explore Dawha",
       };
 
   const activeBiome = copy.heroMap.biomes[biome];
@@ -423,7 +441,7 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
       windowTitle: "EMAD · 3D Regional Cutout & Atmos Spyglass Lens",
       badge: "LIVE MOTION · 3D CUTOUT",
       alt: isRTL
-        ? "عرض متحرّك لخريطة عِماد ثلاثية الأبعاد مع الاقتطاع الإقليمي وعدسة Atmos للرياح"
+        ? "عرض متحرك لخريطة عِماد ثلاثية الأبعاد مع الاقتطاع الإقليمي وعدسة Atmos للرياح"
         : "Animated capture of EMAD 3D Regional Cutout Map with Pinned Atmos Spyglass Lens",
       expand: isRTL ? "تكبير الخريطة" : "Expand 3D Map",
     },
@@ -840,7 +858,7 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
             >
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="font-mono text-[10.5px] font-bold text-[#B7D36B]">
-                  0{idx + 1}
+                  {isRTL ? ["٠١", "٠٢", "٠٣"][idx] : `0${idx + 1}`}
                 </span>
                 <h3 className="text-sm font-bold text-[#E9F2EA]">{card.title}</h3>
               </div>
@@ -1100,7 +1118,7 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
             >
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="font-mono text-[10.5px] font-bold text-[#B7D36B]">
-                  0{idx + 1}
+                  {isRTL ? ["٠١", "٠٢", "٠٣"][idx] : `0${idx + 1}`}
                 </span>
                 <h3 className="text-sm font-bold text-[#E9F2EA]">{card.title}</h3>
               </div>

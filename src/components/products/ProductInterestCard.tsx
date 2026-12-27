@@ -92,7 +92,7 @@ const SIMPLE_OPTIONS: Array<{
   labelAr: string;
   labelEn: string;
 }> = [
-  { id: "follow", icon: Heart, labelAr: "مهتمّ", labelEn: "Interested" },
+  { id: "follow", icon: Heart, labelAr: "مهتم", labelEn: "Interested" },
   { id: "try", icon: Sparkles, labelAr: "أريد تجربته", labelEn: "I want to try it" },
   { id: "demo", icon: Flame, labelAr: "أحتاجه", labelEn: "I need it" },
 ];
@@ -240,7 +240,7 @@ export default function ProductInterestCard({
         });
       } catch {
         setErrorMsg(
-          isRTL ? "تعذّر إلغاء التصويت، حاول مجدداً." : "Couldn't unvote right now — try again."
+          isRTL ? "تعذر إلغاء التصويت، حاول مجدداً." : "Couldn't unvote right now — try again."
         );
       }
       return;
@@ -315,7 +315,7 @@ export default function ProductInterestCard({
       });
     } catch {
       setErrorMsg(
-        isRTL ? "تعذّر الحفظ، حاول مجدداً." : "Couldn't save right now — try again."
+        isRTL ? "تعذر الحفظ، حاول مجدداً." : "Couldn't save right now — try again."
       );
     }
   };

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 
+
 interface SilahShowcaseProps {
   isRTL: boolean;
   onSwitchToNext: () => void;
@@ -60,27 +61,27 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
   const copy = isRTL
     ? {
         eyebrow: "مدعومة بالذكاء الاصطناعي · السعودية",
-        titleLine1: "منظومةٌ قانونيّةٌ سعوديّة",
+        titleLine1: "منظومة قانونية سعودية",
         titleAccent: "لإدارة القضايا وربطها بالأنظمة.",
-        sub: "صلة تربط قضاياك بالأنظمة السعودية والسوابق القضائية التي تحكمها عبر المطابقة الدلالية، وتنبّهك في اللحظة التي يتغيّر فيها النصّ النظامي.",
+        sub: "صلة تربط قضاياك بالأنظمة السعودية والسوابق القضائية التي تحكمها عبر المطابقة الدلالية، وتنبهك في اللحظة التي يتغير فيها النص النظامي.",
         ctaPrimary: "زيارة صلة القانونية",
-        ctaSecondary: "استكشف الواجهة الحيّة",
-        trust: "مطابقة دلالية BGE-M3 · مزامنة أنظمة وزارة العدل · ذكاء مستندات عربي",
+        ctaSecondary: "استكشف المنصة",
+        trust: "مطابقة دلالية BGE-M3 · مزامنة أنظمة وزارة العدل · تحليل ذكي للمستندات العربية",
         heroBadge: "ثقة ٩٤٪ · نظام العمل — المادة ٧٧",
-        heroWindowTitle: "صلة القانونية · مساحة القضية والتحليل الذكي",
+        heroWindowTitle: "صلة القانونية · ملف القضية والتحليل الذكي",
         liveTour: {
-          eyebrow: "٠١ — جولة الواجهة الحيّة · LIVE PLATFORM",
-          title: "مساحة عمل قانونية متكاملة، مبنيّة للعربية أولاً.",
-          body: "لقطات فعلية عالية الدقة من تطبيق صلة القانونية — انتقل بين مساحة القضية والمطابقة الدلالية وبين مكتبة الأنظمة السعودية المحدّثة لحظياً.",
+          eyebrow: "٠١ — جولة داخل المنصة · LIVE PLATFORM",
+          title: "بيئة عمل قانونية متكاملة، مصممة للعربية من الأساس.",
+          body: "لقطات فعلية عالية الدقة من تطبيق صلة القانونية — تنقل بين ملف القضية والمطابقة الدلالية وبين مكتبة الأنظمة السعودية المحدثة لحظياً.",
           expand: "تكبير الواجهة",
           close: "إغلاق",
           tabs: [
             {
               id: "case" as const,
               label: "مساحة القضية والتحليل الذكي",
-              windowTitle: "صلة القانونية · مساحة القضية ومُطابق المصادر القانونية",
+              windowTitle: "صلة القانونية · ملف القضية ومطابقة الأنظمة",
               src: "/brands/silah-case-ai-workspace.png",
-              alt: "لقطة حيّة لمساحة القضية والتحليل الذكي ومُطابق الأنظمة في صلة القانونية",
+              alt: "لقطة فعلية لملف القضية والتحليل الذكي ومطابقة الأنظمة في صلة القانونية",
               highlights: [
                 {
                   title: "مطابقة دلالية (BGE-M3)",
@@ -88,11 +89,11 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
                 },
                 {
                   title: "تحليل استراتيجي فوري",
-                  desc: "توليد منظّم للملخص، نقاط القوة، نقاط الضعف، المخاطر، والتوصيات العملية قبل موعد الجلسة.",
+                  desc: "إعداد منظم لملخص القضية، ونقاط القوة والضعف، والمخاطر، والتوصيات العملية قبل موعد الجلسة.",
                 },
                 {
-                  title: "تعدّد المصادر في شاشة واحدة",
-                  desc: "جمع الأنظمة السعودية، السوابق القضائية، والمستندات المرفقة في عرض منقسم سهل المراجعة.",
+                  title: "تعدد المصادر في شاشة واحدة",
+                  desc: "جمع الأنظمة السعودية والسوابق القضائية والمستندات المرفقة في عرض متجاور يسهل المراجعة.",
                 },
               ],
             },
@@ -101,14 +102,14 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
               label: "مكتبة الأنظمة السعودية",
               windowTitle: "صلة القانونية · مكتبة الأنظمة وتتبع الإصدارات",
               src: "/brands/silah-regulations-library.png",
-              alt: "لقطة حيّة لمكتبة الأنظمة السعودية وتتبع الإصدارات في صلة القانونية",
+              alt: "لقطة فعلية لمكتبة الأنظمة السعودية وتتبع الإصدارات في صلة القانونية",
               highlights: [
                 {
                   title: "رصد مستمر للتعديلات",
-                  desc: "مزامنة مباشرة مع بوابة وزارة العدل وهيئة الخبراء لتمييز الأنظمة السارية والمعدّلة فور صدورها.",
+                  desc: "مزامنة مباشرة مع بوابة وزارة العدل وهيئة الخبراء لتمييز الأنظمة السارية والمعدلة فور صدورها.",
                 },
                 {
-                  title: "تتبّع الإصدارات والأثر",
+                  title: "تتبع الإصدارات والأثر",
                   desc: "أرشفة تاريخ النسخ النظامية ومقارنة التعديلات مع تنبيه تلقائي للقضايا النشطة المتأثرة.",
                 },
                 {
@@ -120,11 +121,11 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
           ],
         },
         bento: {
-          eyebrow: "٠٢ — قدرات تفاعلية تحت الغطاء · UNDER THE HOOD",
+          eyebrow: "٠٢ — قدرات المنصة في العمق · UNDER THE HOOD",
           title: "رصد التعديل التشريعي، واستخراج ذكي للمستندات العربية.",
           regs: {
-            eyebrow: "تتبّع التعديلات والمقارنة",
-            title: "حين يتغيّر النظام، تعرف أثره فورًا.",
+            eyebrow: "تتبع التعديلات والمقارنة",
+            title: "حين يتغير النظام، تعرف أثره فوراً.",
             panelTitle: "تنبيهات نظامية",
             panelTime: "اليوم ٩:٤١",
             diffToggle: "مقارنة النص قبل وبعد التعديل",
@@ -158,8 +159,8 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
             ],
           },
           docIntel: {
-            eyebrow: "ذكاء المستندات العربية",
-            title: "من ملف ممسوح إلى ملخّص قانوني جاهز.",
+            eyebrow: "تحليل المستندات العربية",
+            title: "من ملف ممسوح إلى ملخص قانوني جاهز.",
             scanningLabel: "جارٍ الاستخراج بالعربية…",
             modes: [
               { id: "digital" as const, label: "ملف رقمي · PDF / DOCX" },
@@ -167,7 +168,7 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
             ],
             digital: {
               fileName: "عقد_توريد_الأفق_٢٠٢٦.docx",
-              badge: "قراءة أصلية · ٠٫٤ ثانية",
+              badge: "استخراج مباشر · ٠٫٤ ثانية",
               fields: [
                 { label: "الأطراف", value: "شركة الأفق ↔ مؤسسة البيان" },
                 { label: "قيمة العقد", value: "١٬٨٥٠٬٠٠٠ ر.س" },
@@ -181,20 +182,20 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
               fileName: "صك_حكم_ابتدائي_ممسوح.pdf",
               badge: "Arabic OCR · دقة ٩٨٫٤٪",
               fields: [
-                { label: "المحكمة", value: "المحكمة العمّالية بالرياض" },
+                { label: "المحكمة", value: "المحكمة العمالية بالرياض" },
                 { label: "رقم الصك", value: "٤٦٣٠٩١٨٢٤" },
                 { label: "النتيجة", value: "إلزام بتعويض المادة ٧٧" },
-                { label: "مهلة الاعتراض", value: "متبقٍّ ١٨ يوماً" },
+                { label: "مهلة الاعتراض", value: "متبقٍ ١٨ يوماً" },
               ],
-              calloutLabel: "موعد نظامي مُضاف تلقائياً",
-              calloutText: "أُضيف آخر موعد لتقديم لائحة الاعتراض إلى تقويم القضية وتنبيهات الفريق.",
+              calloutLabel: "موعد نظامي مضاف تلقائياً",
+              calloutText: "تمت إضافة آخر موعد لتقديم لائحة الاعتراض إلى تقويم القضية وتنبيهات الفريق.",
             },
           },
         },
-        stackLabel: "التقنيات الجوهرية",
+        stackLabel: "البنية التقنية",
         stack: ["Next.js", "Fastify", "FastAPI", "BGE-M3 Arabic AI", "Arabic OCR", "Socket.IO"],
-        switchPrompt: "المنتج التالي",
-        switchCta: "استكشف منصة عِماد (C4I)",
+        switchPrompt: "العودة للبداية",
+        switchCta: "استكشف منصة وهب",
       }
     : {
         eyebrow: "POWERED BY AI · SAUDI ARABIA",
@@ -332,8 +333,8 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
         },
         stackLabel: "CORE STACK",
         stack: ["Next.js", "Fastify", "FastAPI", "BGE-M3 Arabic AI", "Arabic OCR", "Socket.IO"],
-        switchPrompt: "NEXT PRODUCT",
-        switchCta: "Explore EMAD C4I",
+        switchPrompt: "BACK TO START",
+        switchCta: "Explore Wahb",
       };
 
   const badgeColors = {
@@ -628,7 +629,7 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
             >
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D97706]/20 font-mono text-[10px] font-bold text-[#fb923c]">
-                  0{idx + 1}
+                  {isRTL ? ["٠١", "٠٢", "٠٣"][idx] : `0${idx + 1}`}
                 </span>
                 <h3 className="text-xs font-bold text-white">{item.title}</h3>
               </div>
@@ -897,7 +898,7 @@ export default function SilahShowcase({ isRTL, onSwitchToNext, interestBar }: Si
           <button
             type="button"
             onClick={onSwitchToNext}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#B7D36B] hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#e63946] hover:text-white"
           >
             <span className="text-[#FDF4E3]/60">{copy.switchPrompt}:</span>
             <span>{copy.switchCta}</span>

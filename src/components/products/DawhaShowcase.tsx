@@ -22,18 +22,42 @@ import {
   X,
 } from "lucide-react";
 
+export type DawhaCaptureId = "tree" | "sources" | "home";
+export type DawhaEpistemicId =
+  | "source"
+  | "claim"
+  | "interpretation"
+  | "finding"
+  | "question"
+  | "disputed";
+
+export interface DawhaAtmosphereState {
+  activeCapture: DawhaCaptureId;
+  activeTone: DawhaEpistemicId;
+}
+
 interface DawhaShowcaseProps {
   isRTL: boolean;
   onSwitchToWahb: () => void;
   interestBar?: React.ReactNode;
+  onAtmosphereChange?: (state: DawhaAtmosphereState) => void;
 }
 
-type CaptureId = "tree" | "sources" | "home";
-type EpistemicId = "source" | "claim" | "interpretation" | "finding" | "question" | "disputed";
+type CaptureId = DawhaCaptureId;
+type EpistemicId = DawhaEpistemicId;
 
-export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: DawhaShowcaseProps) {
+export default function DawhaShowcase({
+  isRTL,
+  onSwitchToWahb,
+  interestBar,
+  onAtmosphereChange,
+}: DawhaShowcaseProps) {
   const [activeCapture, setActiveCapture] = useState<CaptureId>("tree");
   const [activeTone, setActiveTone] = useState<EpistemicId>("disputed");
+
+  useEffect(() => {
+    onAtmosphereChange?.({ activeCapture, activeTone });
+  }, [activeCapture, activeTone, onAtmosphereChange]);
   const [lightboxSrc, setLightboxSrc] = useState<{
     src: string;
     alt: string;
@@ -52,40 +76,40 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
   const copy = isRTL
     ? {
         eyebrow: "منصة تحقيق الأنساب والتوثيق التاريخي",
-        titleLine1: "منصّةُ تحقيقٍ للأنساب العربيّة",
-        titleAccent: "بالمصادر والمشجّرات والخرائط.",
-        sub: "دَوْحة بيئة بحث عربية تعيد بناء شجرة العائلة والقبيلة على أصلها الصحيح: المخطوط والكتاب والوثيقة. لا تفرض روايةً واحدة على التاريخ، بل تحفظ تعدد الروايات وتُخضع كل صلةٍ للسند والمراجعة، مع إصدارات متتالية للأشجار وخرائط تاريخية لجزيرة العرب.",
+        titleLine1: "منصة تحقيق للأنساب العربية",
+        titleAccent: "بالمصادر والمشجرات والخرائط.",
+        sub: "دَوْحة بيئة بحث عربية تعيد بناء شجرة العائلة والقبيلة على أصلها الصحيح: المخطوط والكتاب والوثيقة. لا تفرض روايةً واحدة على التاريخ، بل تحفظ تعدد الروايات وتخضع كل صلة للسند والمراجعة، مع إصدارات متتالية للأشجار وخرائط تاريخية لجزيرة العرب.",
         ctaPrimary: "استكشف بيئة العمل",
-        ctaSecondary: "المنهجية والمحرّك",
+        ctaSecondary: "المنهجية والمحرك",
         trust: "تحقيق مصدري خالص بلا تخمين جيني · كشف المصادر المنسوخة · تفريع الأشجار ومقارنة إصداراتها",
-        heroWindowTitle: "دَوْحة · مساحة المشجّر التفاعلي والصلات غير المحسومة",
-        heroCaption: "مشجّر مؤرّخ بالإصدار (v3) · فصل صريح للصلات المتنازعة وغير المحسومة",
+        heroWindowTitle: "دَوْحة · مساحة المشجر التفاعلي والصلات غير المحسومة",
+        heroCaption: "مشجر مؤرخ بالإصدار (v3) · فصل صريح للصلات المتنازعة وغير المحسومة",
         heroExpandHint: "اضغط على الواجهة للتكبير",
         liveTour: {
-          eyebrow: "٠١ — داخل بيئة العمل · جولة حيّة",
-          title: "من المخطوط إلى المشجّر، كل خطوة موثّقة بسندها.",
+          eyebrow: "٠١ — داخل بيئة العمل · جولة في المنصة",
+          title: "من المخطوط إلى المشجر، كل خطوة موثقة بسندها.",
           body: "لقطات حقيقية من واجهة دَوْحة — تجمع مساحة التحرير الشجري بإصداراتها، ومكتبة المصادر وسلاسل الاعتماد النصي، ودفتر البحث اليومي في تجربة عربية متكاملة.",
           expand: "تكبير الواجهة",
           close: "إغلاق",
           tabs: [
             {
               id: "tree" as const,
-              label: "المشجّر والإصدارات",
+              label: "المشجر والإصدارات",
               windowTitle: "دَوْحة · شجرة النسب والإصدارات والصلات المتنازعة",
               src: "/brands/dawha-tree-and-atlas.png",
-              alt: "لقطة حيّة لمساحة شجرة النسب والعلاقات المتنازعة وغير المحسومة في منصة دَوْحة",
+              alt: "لقطة فعلية لمساحة شجرة النسب والعلاقات المتنازعة وغير المحسومة في منصة دَوْحة",
               highlights: [
                 {
                   title: "إصدارات وتفريع للأشجار",
-                  desc: "تُنشر كل شجرة كنسخة ثابتة (v1 / v2 / v3) قابلة للتفريع والمقارنة الدلالية بين الإصدارات، مع تتبّع أثر أي تعديل على الفروع التابعة.",
+                  desc: "تصدر كل شجرة في نسخة موثقة (v1 / v2 / v3) قابلة للتفريع والمقارنة بين الإصدارات، مع تتبع أثر أي تعديل على الفروع التابعة.",
                 },
                 {
                   title: "إبقاء الخلاف ظاهراً على الشجرة",
-                  desc: "تُرسم الصلات المتنازعة أو غير المحسومة بخطوط متقطعة وإشارات صريحة بدلاً من طمسها أو تغليب رواية بلا سند.",
+                  desc: "ترسم الصلات المتنازعة أو غير المحسومة بخطوط متقطعة وإشارات صريحة بدلاً من طمسها أو تغليب رواية بلا سند.",
                 },
                 {
                   title: "مقترحات عامة خاضعة للمراجعة",
-                  desc: "يتيح النظام اقتراح تعديل أو إضافة على أي عقدة بنص عربي مباشر، وتُفحص ضمن سجل تغييرات قابل للتدقيق قبل اعتمادها.",
+                  desc: "يتيح النظام اقتراح تعديل أو إضافة على أي عقدة بنص عربي مباشر، على أن يراجع كل مقترح ضمن سجل تغييرات قابل للتدقيق قبل اعتماده.",
                 },
               ],
             },
@@ -94,19 +118,19 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
               label: "مكتبة المصادر والاعتماد",
               windowTitle: "دَوْحة · أرشيف المصادر وسلاسل الاعتماد النصي",
               src: "/brands/dawha-sources-archive.png",
-              alt: "لقطة حيّة لمكتبة المصادر والمخطوطات وسلاسل الاعتماد في منصة دَوْحة",
+              alt: "لقطة فعلية لمكتبة المصادر والمخطوطات وسلاسل الاعتماد في منصة دَوْحة",
               highlights: [
                 {
                   title: "المصدر أولاً قبل أي استنتاج",
-                  desc: "يحتفظ كل كتاب أو مخطوط أو مشجّر مصوّر بملفاته ومقاطعه الحرفية وتراخيصه، مستقلاً تماماً عن آراء الباحثين وتفسيراتهم.",
+                  desc: "يحتفظ كل كتاب أو مخطوط أو مشجر مصور بملفاته ومقاطعه الحرفية وتراخيصه، مستقلاً تماماً عن آراء الباحثين وتفسيراتهم.",
                 },
                 {
-                  title: "طيّ المصادر المنسوخة (Independence)",
-                  desc: "يرصد المحرّك الكتب التي تنقل عن أصلٍ واحد ويضمّها في سلسلة اعتماد واحدة، حتى لا تُحسب ثلاثة كتب منسوخة ثلاثة أدلة مستقلة.",
+                  title: "تمييز المصادر المنقولة عن المستقلة",
+                  desc: "يرصد المحرك الكتب التي تنقل عن أصل واحد ويجمعها في سلسلة اعتماد واحدة، حتى لا تحسب ثلاثة كتب منقولة ثلاثة أدلة مستقلة.",
                 },
                 {
-                  title: "قراءة محلية للمشجّرات الضخمة",
-                  desc: "يفكّك المشجّرات والمخطوطات المصوّرة حتى ١٢٨ ميجابايت عبر تقطيع عالي الدقة (240 DPI) وقراءة عربية محلية بلا خوادم خارجية.",
+                  title: "قراءة محلية للمشجرات الضخمة",
+                  desc: "يفكك المشجرات والمخطوطات المصورة حتى ١٢٨ ميجابايت عبر تقطيع عالي الدقة (240 DPI) وقراءة عربية محلية بلا خوادم خارجية.",
                 },
               ],
             },
@@ -115,7 +139,7 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
               label: "دفتر البحث والهوية العربية",
               windowTitle: "دَوْحة · دفتر البحث الرئيسي وفهرس الأسئلة المفتوحة",
               src: "/brands/dawha-research-home.png",
-              alt: "لقطة حيّة لدفتر البحث الرئيسي والمدخل البحثي في منصة دَوْحة",
+              alt: "لقطة فعلية لدفتر البحث الرئيسي والمدخل البحثي في منصة دَوْحة",
               highlights: [
                 {
                   title: "تمثيل دقيق للاسم العربي",
@@ -123,11 +147,11 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
                 },
                 {
                   title: "كشف التكرار بلا دمج قسري",
-                  desc: "يلتقط السجلات المتشابهة ويعرضها لمراجعة بشرية قابلة للتراجع، دون دمج آلي يخلط بين متشابهَي الأسماء والأنساب.",
+                  desc: "يلتقط السجلات المتشابهة ويعرضها لمراجعة بشرية قابلة للتراجع، دون دمج آلي يخلط بين متشابهي الأسماء والأنساب.",
                 },
                 {
                   title: "مكتب الأسئلة المفتوحة",
-                  desc: "يحوّل الثغرات التاريخية غير المحسومة إلى ملفات بحث مستقلة مربوطة بالمصادر والادعاءات لتُستكمل عبر الزمن.",
+                  desc: "يحول الثغرات التاريخية غير المحسومة إلى ملفات بحث مستقلة مربوطة بالمصادر والادعاءات لتستكمل عبر الزمن.",
                 },
               ],
             },
@@ -135,19 +159,19 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
         },
         bento: {
           eyebrow: "٠٢ — المنهجية والهندسة الخلفية · CORE ENGINE",
-          title: "هندسة بُنيت لتعقيد علم الأنساب العربي، لا لقوالب الأشجار الجاهزة.",
+          title: "هندسة صممت لتستوعب تعقيد علم الأنساب العربي، لا لتقليد قوالب الأشجار الجاهزة.",
           epistemic: {
             eyebrow: "بنية البيانات المعرفية",
-            title: "٦ طبقات مفصولة لا تختلط في السجل",
+            title: "٦ طبقات منفصلة لا تختلط في السجل",
             sub: "اختر أي طبقة لترى كيف تفصل دَوْحة بين النص المصدري واجتهاد الباحث وقرار المراجع:",
             ruleLabel: "القاعدة في النظام",
             exampleLabel: "مثال تطبيقي",
             tones: [
               {
                 id: "source" as const,
-                label: "نصّ المصدر",
-                rule: "يُحفظ الاقتباس كما ورد في الكتاب أو المخطوط أو الصكّ الشرعي، مقروناً برقم الصفحة وسلسلة الاعتماد النصي دون تصرف.",
-                example: "«تفرّع آل العنبر في الوشم قبل انتقال طائفة منهم إلى الزبير» — جمهرة أنساب نجد، ج ١، ص ٤١٢.",
+                label: "نص المصدر",
+                rule: "يحفظ الاقتباس كما ورد في الكتاب أو المخطوط أو الصك الشرعي، مقروناً برقم الصفحة وسلسلة الاعتماد النصي دون تصرف.",
+                example: "«تفرع آل العنبر في الوشم قبل انتقال طائفة منهم إلى الزبير» — جمهرة أنساب نجد، ج ١، ص ٤١٢.",
                 badgeBg: "rgba(116, 113, 83, 0.14)",
                 badgeBorder: "rgba(116, 113, 83, 0.38)",
                 badgeText: "#5f5c42",
@@ -155,25 +179,25 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
               {
                 id: "claim" as const,
                 label: "الادعاء البحثي",
-                rule: "كل استنتاج يقدّمه باحث يُسجَّل ادعاءً مستقلاً مربوطاً بمصادره، ويبقى قيد المراجعة ولا يتحول إلى حقيقة صامتة.",
-                example: "ادعاء يربط فرع الشعبة بالجد عبد الله استناداً إلى وثيقة ديوانية مؤرّخة عام ١٩٤٨م.",
+                rule: "كل استنتاج يقدمه الباحث يسجل بصفته ادعاءً مستقلاً موثقاً بمصادره، ويبقى قيد المراجعة ولا يعتمد حقيقةً مسلماً بها تلقائياً.",
+                example: "ادعاء يربط فرع الشعبة بالجد عبد الله استناداً إلى وثيقة ديوانية مؤرخة عام ١٩٤٨م.",
                 badgeBg: "rgba(182, 111, 77, 0.14)",
                 badgeBorder: "rgba(182, 111, 77, 0.42)",
                 badgeText: "#955234",
               },
               {
                 id: "interpretation" as const,
-                label: "تفسير المشجّر",
-                rule: "الشجرة المنشورة تمثّل قراءةً مؤرّخة قابلة للإصدار والتفريع والمقارنة (v1, v2, v3)، لا حكماً نهائياً مغلقاً.",
-                example: "شجرة بيت العنبر (الإصدار v3) — ٤٨ شخصاً، ٥٧ صلة، و٤ صلات موثّقة بأنها لم تُحسم بعد.",
+                label: "تفسير المشجر",
+                rule: "الشجرة المنشورة تمثل قراءةً مؤرخة قابلة للتحديث والتفريع والمقارنة (v1, v2, v3)، لا حكماً نهائياً مغلقاً.",
+                example: "شجرة بيت العنبر (الإصدار v3) — ٤٨ شخصاً، ٥٧ صلة، و٤ صلات موثقة بأنها لم تحسم بعد.",
                 badgeBg: "rgba(45, 37, 32, 0.09)",
                 badgeBorder: "rgba(45, 37, 32, 0.25)",
                 badgeText: "#2D2520",
               },
               {
                 id: "finding" as const,
-                label: "تنبيه المحرّك",
-                rule: "يرصد محرّك التدقيق فجوات الأجيال وتضارب التواريخ أو تشابه الهويات، ويعرضها للمراجع البشري دون تعديل تلقائي.",
+                label: "تنبيه المحرك",
+                rule: "يرصد محرك التدقيق فجوات الأجيال وتضارب التواريخ أو تشابه الهويات، ويعرضها للمراجع البشري دون تعديل تلقائي.",
                 example: "تضارب في الفاصل الزمني بين جيلين متتاليين مع تواريخ تقريبية يستدعي مراجعة أصل المخطوط.",
                 badgeBg: "rgba(153, 68, 56, 0.10)",
                 badgeBorder: "rgba(153, 68, 56, 0.30)",
@@ -182,8 +206,8 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
               {
                 id: "question" as const,
                 label: "السؤال المفتوح",
-                rule: "الثغرات التي لم يثبت فيها دليل قاطع تُحفظ ككيان بحثي مستقل يجمع الروايات والمصادر المرتبطة بها.",
-                example: "من هو والد عبد الله في روايتَي الوشم والأحساء؟ — أولوية عالية · ٤ مصادر قيد المقارنة.",
+                rule: "الثغرات التي لم يقم عليها دليل قاطع تحفظ في ملف بحثي مستقل يجمع الروايات والمصادر المرتبطة بها.",
+                example: "من هو والد عبد الله في روايتي الوشم والأحساء؟ — أولوية عالية · ٤ مصادر قيد المقارنة.",
                 badgeBg: "rgba(153, 68, 56, 0.10)",
                 badgeBorder: "rgba(153, 68, 56, 0.32)",
                 badgeText: "#994438",
@@ -191,7 +215,7 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
               {
                 id: "disputed" as const,
                 label: "رواية متنازعة",
-                rule: "عند تعارض مصدرين مستقلين تُعلّم الصلة صراحةً بأنها متنازع عليها وتبقى الروايتان ظاهرتين جنباً إلى جنب.",
+                rule: "عند تعارض مصدرين مستقلين، توسم الصلة صراحةً بأنها متنازع عليها وتبقى الروايتان ظاهرتين جنباً إلى جنب.",
                 example: "روايتان مستقلتان حول اتصال فرع سعد بن عامر — محفوظتان معاً بسند كل منهما دون ترجيح قسري.",
                 badgeBg: "rgba(153, 68, 56, 0.16)",
                 badgeBorder: "rgba(126, 51, 44, 0.45)",
@@ -202,31 +226,31 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
           engine: {
             eyebrow: "القدرات التحليلية والجغرافية",
             title: "أربع ركائز هندسية خلف الواجهة",
-            sub: "لا تعتمد دَوْحة على رسم العُقد فقط، بل تُشغّل منظومة تحقيق متكاملة على قاعدة بيانات جغرافية ومتّجهية:",
+            sub: "لا تقتصر دَوْحة على رسم الشجرة فحسب، بل تدير منظومة تحقيق متكاملة على قاعدة بيانات جغرافية ومتجهية:",
             pillars: [
               {
                 id: "independence",
-                title: "طيّ تبعية المصادر المنسوخة",
-                desc: "بناء شبكة اعتماد بين المخطوطات والمطبوعات لطيّ الكتب الناقلة عن أصل واحد، وحساب الشهادات المستقلة فعلاً.",
+                title: "ضبط استقلالية المصادر المنقولة",
+                desc: "بناء شبكة اعتماد بين المخطوطات والمطبوعات لجمع الكتب الناقلة عن أصل واحد، وحساب الشهادات المستقلة فعلاً.",
               },
               {
                 id: "chronology",
                 title: "التدقيق الزمني وتطابق الهويات",
-                desc: "كشف شذوذ فواصل الأجيال والتواريخ الهجرية والميلادية التقريبية دون اختلاق أيام وهمية، مع فهرسة عربية موحّدة (ة/ه) عبر ٩ فهارس.",
+                desc: "كشف شذوذ فواصل الأجيال والتواريخ الهجرية والميلادية التقريبية دون اختلاق أيام وهمية، مع فهرسة عربية موحدة (ة/ه) عبر ٩ فهارس.",
               },
               {
                 id: "geo",
                 title: "أطلس تاريخي لجزيرة العرب (PostGIS)",
-                desc: "١٣ إقليماً تاريخياً (نجد، الحجاز، الأحساء، القصيم، حائل، عسير، تهامة وغيرها) مع تتبّع مسارات الهجرة بدرجات يقين صريحة ودون حدود مصطنعة.",
+                desc: "١٣ إقليماً تاريخياً (نجد، الحجاز، الأحساء، القصيم، حائل، عسير، تهامة وغيرها) مع تتبع مسارات الهجرة بدرجات يقين صريحة ودون حدود مصطنعة.",
               },
               {
                 id: "ocr",
-                title: "قراءة محلية ومستشار ذكي محكوم",
-                desc: "تقطيع المشجّرات المصوّرة محلياً بدقة 240 DPI عبر Poppler وArabic Tesseract، مع نموذج محلي استشاري (Liquid d1:3b) لا يعتمد اسماً ولا يعدّل شجرةً تلقائياً.",
+                title: "قراءة محلية ومساعد ذكي منضبط",
+                desc: "تقطيع المشجرات المصورة محلياً بدقة 240 DPI عبر Poppler وArabic Tesseract، مع نموذج استشاري محلي (Liquid d1:3b) لا يعتمد اسماً ولا يعدل شجرةً من تلقاء نفسه.",
               },
             ],
             guardrail:
-              "١٨ مساراً أساسياً مُختبراً على PostgreSQL 16 + PostGIS — والقرار النهائي دائماً بيد الباحث.",
+              "١٨ مساراً أساسياً تم اختبارها على PostgreSQL 16 + PostGIS — والقرار النهائي دائماً بيد الباحث.",
           },
         },
         stackLabel: "البنية التقنية",
@@ -238,8 +262,8 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
           "FastAPI AI Research",
           "Local Arabic OCR",
         ],
-        switchPrompt: "العودة للبداية",
-        switchCta: "استكشف منصة وهب",
+        switchPrompt: "المنتج التالي",
+        switchCta: "استكشف صلة القانونية",
       }
     : {
         eyebrow: "ARABIC GENEALOGY & DOCUMENTARY RESEARCH",
@@ -429,8 +453,8 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
           "FastAPI AI Research",
           "Local Arabic OCR",
         ],
-        switchPrompt: "BACK TO START",
-        switchCta: "Explore Wahb",
+        switchPrompt: "NEXT PRODUCT",
+        switchCta: "Explore Silah Legal",
       };
 
   const currentCapture =
@@ -701,7 +725,7 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
             >
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#C79D62]/18 font-mono text-[10px] font-bold text-[#C79D62]">
-                  0{idx + 1}
+                  {isRTL ? ["٠١", "٠٢", "٠٣"][idx] : `0${idx + 1}`}
                 </span>
                 <h3 className="text-xs font-bold text-[#FBF5E9]">{item.title}</h3>
               </div>
@@ -877,7 +901,7 @@ export default function DawhaShowcase({ isRTL, onSwitchToWahb, interestBar }: Da
           <button
             type="button"
             onClick={onSwitchToWahb}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#C79D62] hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FDF4E3]/25 bg-[#054A47]/70 px-4 py-2 text-xs font-semibold text-[#FDF4E3] transition-colors hover:border-[#D97706] hover:text-white"
           >
             <span className="text-[#FDF4E3]/60">{copy.switchPrompt}:</span>
             <span>{copy.switchCta}</span>
