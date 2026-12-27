@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowDown,
   Building2,
+  Globe2,
   Maximize2,
   Mountain,
   Radar,
@@ -11,6 +12,7 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import EmadLiveMapLoop from "@/components/products/EmadLiveMapLoop";
 
 interface EmadShowcaseProps {
   isRTL: boolean;
@@ -20,7 +22,7 @@ interface EmadShowcaseProps {
 
 type BiomeId = "riyadh" | "asir" | "jeddah" | "jubail";
 type PolicyId = "greedy" | "combinatorial" | "ai";
-type ZoomedSim = "coverage" | "salvo" | null;
+type ZoomedSim = "coverage" | "salvo" | "mapcutout" | null;
 
 export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: EmadShowcaseProps) {
   // Section 01: Interactive 3D Saudi Biome & Mapping Viewport
@@ -181,6 +183,25 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
             cost: "كفاءة الذخيرة والتكلفة",
           },
         },
+        mapCutout: {
+          eyebrow: "٠٣ — الخريطة كلوحة عمليات حيّة · MAP-AS-DASHBOARD",
+          title: "كل طبقة رصد حيّة، مباشرةً فوق الخريطة ثلاثية الأبعاد.",
+          sub: "اقتطاع إقليمي ثلاثي الأبعاد للمملكة يعرض تجمّعات الحضور السداسية وفجوات AIS البحرية والمناطق المعوَّقة، مع عدسة Atmos للرياح والغبار وشريط إعادة تشغيل يمتد لخمسة أشهر دون مغادرة الخريطة.",
+          cards: [
+            {
+              title: "اقتطاع إقليمي ثلاثي الأبعاد",
+              desc: "عزل النطاق السعودي على كرة أرضية مائلة مع تجمّعات حضور سداسية وحدود مناطق المراقبة الحيّة.",
+            },
+            {
+              title: "عدسة Atmos المثبّتة",
+              desc: "عدسة دائرية تفاعلية تقيس تيارات الرياح (4.4 م/ث @ 102°) ومدى الرؤية وتركيز الغبار في الموقع.",
+            },
+            {
+              title: "إعادة التشغيل الزمني لـ 5 أشهر",
+              desc: "تصفّح تاريخ الرصد وفجوات AIS وتنبيهات Watchbox بسلاسة عبر شريط التوقيت السفلي.",
+            },
+          ],
+        },
         bridge: [
           {
             num: "01",
@@ -336,6 +357,25 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
             cost: "Magazine Efficiency",
           },
         },
+        mapCutout: {
+          eyebrow: "03 — MAP-AS-DASHBOARD · 3D CUTOUT & ATMOS SPYGLASS",
+          title: "Every live telemetry layer on one 3D canvas.",
+          sub: "A tilted 3D regional cutout over Saudi Arabia uniting hex-clustered presence, AIS maritime gaps, obstructed zones, and a pinned atmospheric wind spyglass lens—paired with a 5-month history replay brush right on the map.",
+          cards: [
+            {
+              title: "3D Regional Cutout",
+              desc: "Isolates Saudi Arabia on a tilted 3D globe with live hex presence clusters and active watch zones.",
+            },
+            {
+              title: "Pinned Atmos Spyglass",
+              desc: "Interactive circular lens inspecting live wind vectors (4.4 m/s @ 102°), visibility, and PM10 dust exposure.",
+            },
+            {
+              title: "5-Month History Brush",
+              desc: "Scrub or replay telemetry, AIS gaps, and watchbox alerts seamlessly from the bottom timeline pill.",
+            },
+          ],
+        },
         bridge: [
           {
             num: "01",
@@ -377,6 +417,15 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
         ? "لقطة حقيقية لمحاكاة عِماد ثلاثية الأبعاد للدفاع الجوي الطبقي واعتراض الموجات المتزامنة"
         : "Live Three.js WebGL capture of EMAD 3D Multi-Threat Salvo and Layered Air Defense",
       expand: isRTL ? "تكبير المحاكاة" : "Expand 3D View",
+    },
+    mapcutout: {
+      src: "/brands/emad-map-cutout-3d.jpg",
+      windowTitle: "EMAD · 3D Regional Cutout & Atmos Spyglass Lens",
+      badge: "LIVE MOTION · 3D CUTOUT",
+      alt: isRTL
+        ? "عرض متحرّك لخريطة عِماد ثلاثية الأبعاد مع الاقتطاع الإقليمي وعدسة Atmos للرياح"
+        : "Animated capture of EMAD 3D Regional Cutout Map with Pinned Atmos Spyglass Lens",
+      expand: isRTL ? "تكبير الخريطة" : "Expand 3D Map",
     },
   };
 
@@ -976,6 +1025,88 @@ export default function EmadShowcase({ isRTL, onSwitchToWahb, interestBar }: Ema
               })}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ── 03B MAP-AS-DASHBOARD: 3D REGIONAL CUTOUT & ATMOS SPYGLASS (APPENDED) ── */}
+      <section className="mt-10 rounded-2xl border border-[#B7D36B]/20 bg-[#202B2D]/95 p-6 text-[#E9F2EA] shadow-[0_24px_64px_rgba(0,0,0,0.34)] md:p-8">
+        <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="max-w-[62ch]">
+            <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] uppercase text-[#B7D36B]">
+              <Globe2 className="h-3.5 w-3.5" />
+              <span>{copy.mapCutout.eyebrow}</span>
+            </div>
+            <h2
+              className="mb-2.5 text-2xl font-bold text-[#E9F2EA] md:text-3xl"
+              style={{
+                fontFamily: isRTL
+                  ? 'var(--font-somar), "Geeza Pro", sans-serif'
+                  : "var(--font-playfair), Georgia, serif",
+              }}
+            >
+              {copy.mapCutout.title}
+            </h2>
+            <p className="text-sm leading-relaxed text-[#B7CAC4]">{copy.mapCutout.sub}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setZoomedSim("mapcutout")}
+            className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-lg border border-[#B7D36B]/35 bg-[#304044]/75 px-3.5 py-2 text-xs font-bold text-[#E9F2EA] transition-all hover:border-[#B7D36B] hover:bg-[#304044] lg:self-end"
+          >
+            <Maximize2 className="h-3.5 w-3.5 text-[#B7D36B]" />
+            <span>{simMeta.mapcutout.expand}</span>
+          </button>
+        </div>
+
+        {/* Repeating Motion 3D Cutout & Atmos Spyglass Showcase */}
+        <div className="overflow-hidden rounded-xl border border-white/15 bg-[#071018] shadow-[0_22px_54px_rgba(0,0,0,0.48)]">
+          <div
+            dir="ltr"
+            className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#121D22] px-4 py-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+            </div>
+            <div className="truncate rounded-md border border-white/10 bg-[#0b1318] px-3 py-1 font-mono text-[11px] font-medium text-[#B7CAC4]">
+              {simMeta.mapcutout.windowTitle}
+            </div>
+            <span className="hidden items-center gap-1.5 rounded border border-[#B7D36B]/35 bg-[#B7D36B]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#B7D36B] sm:inline-flex">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#B7D36B]" />
+              {simMeta.mapcutout.badge}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setZoomedSim("mapcutout")}
+            className="group relative block w-full cursor-zoom-in overflow-hidden text-start"
+            aria-label={simMeta.mapcutout.expand}
+          >
+            <EmadLiveMapLoop
+              src={simMeta.mapcutout.src}
+              alt={simMeta.mapcutout.alt}
+            />
+          </button>
+        </div>
+
+        {/* 3 Map-as-Dashboard Capability Cards */}
+        <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-3">
+          {copy.mapCutout.cards.map((card, idx) => (
+            <div
+              key={card.title}
+              className="rounded-xl border border-white/12 bg-[#304044]/60 p-4"
+            >
+              <div className="mb-1.5 flex items-center gap-2">
+                <span className="font-mono text-[10.5px] font-bold text-[#B7D36B]">
+                  0{idx + 1}
+                </span>
+                <h3 className="text-sm font-bold text-[#E9F2EA]">{card.title}</h3>
+              </div>
+              <p className="text-xs leading-relaxed text-[#B7CAC4]">{card.desc}</p>
+            </div>
+          ))}
         </div>
       </section>
 

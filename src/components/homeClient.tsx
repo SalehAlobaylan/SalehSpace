@@ -10,12 +10,20 @@ import CommitStoryShowcase from "@/components/commitStoryShowcase";
 import Socials from "@/components/socials";
 import LanguageSwitcher from "@/components/languageSwitcher";
 import ProductsShowcase from "@/components/productsShowcase";
+import type { ProductId } from "@/components/products/ProductInterestCard";
 
 import { useLocale } from "@/lib/localeContext";
 import type { Post } from "@/components/postsCarousel";
 import type { StoriesPayload } from "@/lib/commitStoryTypes";
 
 type TabId = "overview" | "products";
+const VALID_PRODUCTS = new Set<ProductId>(["wahb", "silah", "emad", "dawha"]);
+
+function parseProductParam(raw: string | null): ProductId | undefined {
+  if (!raw) return undefined;
+  const normalized = raw.toLowerCase() as ProductId;
+  return VALID_PRODUCTS.has(normalized) ? normalized : undefined;
+}
 
 export default function HomeClient({
   githubSection,
@@ -27,6 +35,7 @@ export default function HomeClient({
   storiesData: StoriesPayload;
 }) {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [initialProduct, setInitialProduct] = useState<ProductId | undefined>(undefined);
   const [showTechStackModal, setShowTechStackModal] = useState(false);
   const [techStackMounted, setTechStackMounted] = useState(false);
   const [showGithubModal, setShowGithubModal] = useState(false);
@@ -37,6 +46,25 @@ export default function HomeClient({
   const mountTimer = useRef<number | null>(null);
   const { t, locale, isRTL } = useLocale();
 
+  // Deep-link support: /en?product=emad or /en?tab=products opens Products directly on that product
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const productParam = parseProductParam(params.get("product"));
+      const tabParam = params.get("tab");
+      if (productParam || tabParam === "products") {
+        if (productParam) setInitialProduct(productParam);
+        setActiveTab("products");
+        setShowcaseMounted(true);
+      } else {
+        setActiveTab("overview");
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
   function changeTab(next: TabId) {
     if (next === activeTab) return;
     if (mountTimer.current) clearTimeout(mountTimer.current);
@@ -45,6 +73,13 @@ export default function HomeClient({
       setActiveTab(next);
       mountTimer.current = window.setTimeout(() => setShowcaseMounted(true), 80);
     } else if (activeTab === "products") {
+      // Clean product query params when returning to Overview
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("product") || url.searchParams.has("tab")) {
+        url.searchParams.delete("product");
+        url.searchParams.delete("tab");
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      }
       setShowcaseMounted(false);
       requestAnimationFrame(() => setActiveTab(next));
     } else {
@@ -230,7 +265,10 @@ export default function HomeClient({
           }`}
         >
           {showcaseMounted ? (
-            <ProductsShowcase scrollContainerId="main-scroll" />
+            <ProductsShowcase
+              scrollContainerId="main-scroll"
+              initialProduct={initialProduct}
+            />
           ) : (
             <div className="h-full w-full" />
           )}
