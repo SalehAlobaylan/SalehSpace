@@ -11,7 +11,7 @@
 ## 2. Visual & Brand Identity
 - **Palette:** Sunlit teal (`#0B7A75` → `#0E8A84`) with luminous turquoise (`#40E0D0`), warm cream (`#FDF4E3` / `#FDF8EE`), and honey gold (`#FFB703`). Avoid dark muddy greens and heavy shadows.
 - **Instant Access Rule:** Identity, clearly labeled Socials (`GitHub · LinkedIn · Twitter · Email`), `Overview / Products`, and `EN / ع` language switcher must always stay immediately accessible in the top bar.
-- **Clippings Artwork:** Warm, joyful, adult editorial *ligne claire* ink-and-watercolor illustrations (never kids' crayon style, never floating islands, never text/labels in artwork).
+- **Clippings Artwork & Per-Volume Art Style + World Diversity:** Never lock volumes to a single drawing medium (like French *ligne claire* watercolor) or a single biome (like desert/sandstone). **Every volume must explore a fresh art style, medium, energy, and world pattern** — freely rotating across cinematic anime, stylized 3D isometric indie game diorama, bold digital graphic-novel cutaway, HD-2D pixel art, animated-feature cartoon, mid-century risograph, painterly gouache, or editorial *ligne claire*. Only keep the functional invariants: full-bleed `4:3`, strictly zero text/letters/numbers/labels, crisp landmark separation, and high visual craft (no floating islands).
 - **Single Cross-Device Artwork Ratio:** Prefer **`4:3` or `1:1` (square / near-square)** as the unified single-asset ratio so one illustration fills ~50% of a mobile screen without letterboxing while fitting the desktop right-hand stage cleanly (avoid maintaining separate desktop + mobile artwork).
 - **Directed Three.js:** Keep interactivity minimal and purposeful (choreographed camera pan/zoom, zero `OrbitControls` free-flight clutter).
 
@@ -55,12 +55,11 @@ Every new Living Mural Volume (whether triggered by a human or any coding/MCP ag
 1. **Cross-Volume Deduplication First:** Call `get_clippings_overview(filter="unassigned")` to pull only clippings that have **never been featured in any non-archived volume** (`featured_on_versions: []`) and are not marked `is_skipped: true`. Never silently recycle commits from an earlier volume.
 2. **Skip Low-Signal Commits Cleanly:** If a specific commit isn't worthy of a mural landmark (while keeping its repository enabled overall), mark it with `set_clipping_skipped(storyId, skipped=true)` (or the eye-off toggle in Clippings Studio) so it never reappears in future volumes or public feeds.
 3. **Verify Bilingual Readiness:** Confirm all candidate clippings have `ar_ready: true` (running `normalize_clippings` on any missing Arabic copy first).
-4. **3-Candidate Art Direction & Visual Critique:** Before uploading to R2, generate **3 distinct compositional mural concepts** (4:3 sunlit *ligne claire* ink-and-watercolor, zero text/letters/numbers/labels) for the selected clippings—not minor re-rolls of one layout. Visually inspect and score all 3 on:
+4. **3-Candidate Art Direction & Visual Critique (Distinct Style & Energy Per Volume):** Before uploading to R2, inspect prior volumes and generate **3 genuinely different art styles/mediums, energies, and worlds** (e.g., cinematic anime vs. stylized 3D isometric indie game diorama vs. bold digital graphic-novel cutaway vs. HD-2D pixel art vs. cartoon vs. risograph — full-bleed 4:3, strictly zero text/letters/numbers/labels). Never repeat the same drawing medium or desert/sandstone taste across consecutive volumes. Upload **all 3 candidates** to R2 and store them in `world_state_ledger.candidates` so Saleh can inspect and switch between them directly in Clippings Studio. Visually inspect and score all 3 on:
    - **Landmark separation:** Every clipping gets a clean visual pocket so beacons don't crowd on mobile portrait (~393px).
-   - **Artifact cleanliness:** Strictly zero stray text, fake map lettering, or anatomical/vehicle distortions.
+   - **Artifact cleanliness:** Strictly zero stray text, fake map lettering, UI HUD, or visual distortions.
    - **Zoom readability:** Each landmark still frames cleanly at `2.0x–2.2x` camera zoom.
-   - **Series continuity:** Consistent ink weight and sunlit teal/ivory/honey-gold warmth with prior volumes while feeling like a fresh chapter.
-   Select the strongest winner (optionally applying 1 targeted edit pass to fix any weak corner).
+   - **Visual originality & craft:** Fresh art style, energy, and world distinct from prior volumes with high visual craft and full-bleed edge-to-edge composition.
 5. **Draft Upload & Exact Beacon Placement:** Upload **only the winning mural** via `create_volume_from_image(status="draft", ...)` and anchor every clipping to its exact visual landmark via `update_volume_beacons` (or `auto_locate_beacons` followed by visual verification).
 6. **Review & Publish:** Present the draft in Clippings Studio for final visual sign-off, then promote live via `set_volume_status(status="published")`.
 

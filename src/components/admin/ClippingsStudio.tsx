@@ -463,6 +463,36 @@ export default function ClippingsStudio({
     }
   };
 
+  const handleSelectCandidate = async (candidateId: string) => {
+    if (!activeHero) return;
+    setBusyMessage(`Switching mural to Candidate ${candidateId}...`);
+    try {
+      const res = await fetch("/api/admin/clippings/candidates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          heroId: activeHero.id,
+          candidateId,
+          autoLocate: true,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        hero?: HeroSnapshot;
+        locatorProvider?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.hero) throw new Error(json.error || "Failed to switch candidate");
+      setHeroes((prev) => prev.map((h) => (h.id === json.hero!.id ? json.hero! : h)));
+      syncHeroIntoEditor(json.hero);
+      showToast(`Switched mural to Candidate ${candidateId} (beacons: ${json.locatorProvider || "synced"})`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to switch candidate");
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
   const handleFileUpload = async (file: File) => {
     setBusyMessage("Uploading mural & auto-locating beacons...");
     try {
@@ -1174,6 +1204,84 @@ export default function ClippingsStudio({
                     })}
                 </div>
               </div>
+
+              {/* Mural Candidate Gallery & Switcher (when 2+ candidates exist) */}
+              {(activeHero?.world_state_ledger?.candidates?.length ?? 0) > 1 && (
+                <div className="rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 p-4 shadow-lg space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#FFB703]" />
+                      <span className="text-xs font-mono uppercase tracking-wider text-[#FFB703]">
+                        Mural Candidates ({activeHero!.world_state_ledger.candidates!.length})
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#FDF4E3]/65">
+                      Click any concept to preview &amp; switch this volume&apos;s mural
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {activeHero!.world_state_ledger.candidates!.map((cand) => {
+                      const isActive = cand.image_url === activeHero!.image_url;
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          disabled={Boolean(busyMessage) || isActive}
+                          onClick={() => handleSelectCandidate(cand.id)}
+                          className={`group text-left rounded-xl overflow-hidden border transition flex flex-col ${
+                            isActive
+                              ? "border-[#40E0D0] bg-[#0E8B85]/40 ring-2 ring-[#40E0D0]/45 cursor-default"
+                              : "border-[#40E0D0]/20 bg-[#054A47]/70 hover:border-[#FFB703] cursor-pointer"
+                          }`}
+                        >
+                          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#054A47]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={cand.image_url}
+                              alt={cand.concept_name}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <div className="absolute top-2 left-2 flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full bg-[#054A47]/90 border border-[#FDF4E3]/25 text-[10px] font-mono font-bold text-[#FDF4E3]">
+                                {cand.id}
+                              </span>
+                              {cand.is_recommended && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FFB703] text-[#054A47] text-[10px] font-mono font-bold">
+                                  AI Pick
+                                </span>
+                              )}
+                            </div>
+                            {isActive && (
+                              <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#40E0D0] text-[#054A47] text-[10px] font-mono font-bold shadow">
+                                <Check className="w-3 h-3" />
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-2.5 space-y-1 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-semibold text-[#FDF4E3] truncate">
+                                {cand.concept_name}
+                              </span>
+                              {typeof cand.score === "number" && (
+                                <span className="text-[10px] font-mono text-[#40E0D0] shrink-0">
+                                  {cand.score}/40
+                                </span>
+                              )}
+                            </div>
+                            {cand.verdict && (
+                              <p className="text-[11px] text-[#FDF4E3]/65 line-clamp-2 leading-snug">
+                                {cand.verdict}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Collapsible Creative Director Prompt Studio */}
               <div className="rounded-2xl border border-[#40E0D0]/25 bg-[#075B57]/75 overflow-hidden shadow-lg">

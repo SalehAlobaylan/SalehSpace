@@ -15,6 +15,7 @@ import type {
   HeroStatus,
   IngestPayload,
   MuralBeacon,
+  MuralCandidate,
   StoriesPayload,
   StoryCategory,
   StoryRenderMode,
@@ -456,6 +457,7 @@ export async function createHeroVolumeSnapshot(input: {
   world_prompt: string | null;
   beacons: BeaconMap;
   stories: CommitStory[];
+  candidates?: MuralCandidate[];
 }): Promise<HeroSnapshot> {
   const db = getDbOrNull();
   if (!db) throw new DatabaseNotConfiguredError();
@@ -465,6 +467,13 @@ export async function createHeroVolumeSnapshot(input: {
   `;
   const nextVersion = (latest?.version || 0) + 1;
   const cleanBeacons = sanitizeBeaconMap(input.beacons);
+
+  const cleanCandidates = Array.isArray(input.candidates)
+    ? input.candidates.map((c) => ({
+        ...c,
+        beacons: c.beacons ? sanitizeBeaconMap(c.beacons) : undefined,
+      }))
+    : undefined;
 
   const ledger: WorldStateLedger = {
     theme: input.volume_label || `Volume ${nextVersion}`,
@@ -477,6 +486,7 @@ export async function createHeroVolumeSnapshot(input: {
       added_at: s.committed_at,
     })),
     summary: `${input.stories.length} clippings in ${input.volume_label || `Vol. ${nextVersion}`}.`,
+    ...(cleanCandidates && cleanCandidates.length > 0 ? { candidates: cleanCandidates } : {}),
   };
 
   const latestStoryId = input.stories[0]?.id ?? null;
@@ -550,6 +560,121 @@ export async function replaceHeroVolumeImage(
       created_at::text
   `;
   return row ? mapHeroRow(row) : null;
+}
+
+export async function upsertHeroVolumeCandidates(
+  heroId: string,
+  candidates: MuralCandidate[],
+  replaceAll = false
+): Promise<HeroSnapshot | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const existing = await getHeroById(heroId);
+  if (!existing) return null;
+
+  const prevList = replaceAll ? [] : existing.world_state_ledger.candidates || [];
+  const byId = new Map<string, MuralCandidate>();
+  for (const item of prevList) {
+    byId.set(item.id, item);
+  }
+  for (const item of candidates) {
+    const clean: MuralCandidate = {
+      ...item,
+      beacons: item.beacons ? sanitizeBeaconMap(item.beacons) : undefined,
+    };
+    byId.set(clean.id, { ...(byId.get(clean.id) || {}), ...clean });
+  }
+
+  const nextLedger: WorldStateLedger = {
+    ...existing.world_state_ledger,
+    candidates: [...byId.values()],
+  };
+
+  const [row] = await db<RawHeroRow[]>`
+    UPDATE hero_snapshots
+    SET world_state_ledger = ${JSON.stringify(nextLedger)}::jsonb
+    WHERE id = ${heroId}::uuid
+    RETURNING
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+  `;
+  return row ? mapHeroRow(row) : null;
+}
+
+export async function selectHeroVolumeCandidate(
+  heroId: string,
+  candidateId: string,
+  overrideBeacons?: BeaconMap
+): Promise<{ hero: HeroSnapshot; candidate: MuralCandidate; hadSavedBeacons: boolean } | null> {
+  const db = getDbOrNull();
+  if (!db) throw new DatabaseNotConfiguredError();
+
+  const existing = await getHeroById(heroId);
+  if (!existing) return null;
+
+  const candidates = existing.world_state_ledger.candidates || [];
+  const target = candidates.find(
+    (c) => c.id === candidateId || c.label.toLowerCase() === candidateId.toLowerCase()
+  );
+  if (!target) return null;
+
+  const updatedCandidates = candidates.map((c) => {
+    if (c.image_url === existing.image_url && Object.keys(existing.beacons || {}).length > 0) {
+      return { ...c, beacons: sanitizeBeaconMap(existing.beacons) };
+    }
+    if (c.id === target.id && overrideBeacons && Object.keys(overrideBeacons).length > 0) {
+      return { ...c, beacons: sanitizeBeaconMap(overrideBeacons) };
+    }
+    return c;
+  });
+
+  const hadSavedBeacons = Boolean(target.beacons && Object.keys(target.beacons).length > 0);
+  const nextBeacons = overrideBeacons
+    ? sanitizeBeaconMap(overrideBeacons)
+    : hadSavedBeacons
+      ? sanitizeBeaconMap(target.beacons)
+      : existing.beacons;
+  const nextPrompt = target.world_prompt ?? existing.world_prompt;
+  const nextLedger: WorldStateLedger = {
+    ...existing.world_state_ledger,
+    candidates: updatedCandidates,
+  };
+
+  const [row] = await db<RawHeroRow[]>`
+    UPDATE hero_snapshots
+    SET
+      image_url = ${target.image_url},
+      world_prompt = ${nextPrompt},
+      beacons = ${JSON.stringify(nextBeacons)}::jsonb,
+      world_state_ledger = ${JSON.stringify(nextLedger)}::jsonb
+    WHERE id = ${heroId}::uuid
+    RETURNING
+      id::text,
+      version::int,
+      frame_type,
+      image_url,
+      world_state_ledger,
+      beacons,
+      volume_label,
+      status,
+      world_prompt,
+      story_count::int,
+      latest_story_id::text,
+      created_at::text
+  `;
+  if (!row) return null;
+  return { hero: mapHeroRow(row), candidate: target, hadSavedBeacons };
 }
 
 export async function renumberHeroVolumes(options?: {

@@ -65,32 +65,33 @@ interface NewVolumeModalProps {
 }
 
 const VIBE_PRESETS = [
-  "Sunlit coastal workshop & bay",
-  "Arabian desert observatory & oases",
-  "Mediterranean harbor terrace",
-  "Golden hour glass train concourse",
-  "Botanical hilltop cartography studio",
+  "Cinematic Anime Sky-Atelier (Studio Ghibli / Shinkai)",
+  "Stylized 3D Isometric Indie Game Diorama",
+  "Bold Digital Graphic-Novel Twilight Cutaway",
+  "Crisp HD-2D Indie Pixel-Art Harbor Town",
+  "Playful Animated-Feature Cartoon Invention Campus",
+  "Mid-Century Modern Risograph & Screenprint World",
+  "Botanical Glasshouse Conservatory (Ligne Claire)",
 ];
 
 const STYLE_PREFIX = [
-  "Joyful, optimistic, adult editorial illustration in the style of The New Yorker, Monocle magazine, and refined French ligne claire hand-drawn ink linework with warm sunlit watercolor and gouache washes on bright warm ivory paper (#FDF8EE).",
-  "Rich, positive, intelligent storytelling — lively and human, never childish, never crayon or stick-figure art, never dark or dystopian, and NO floating islands and NO 3D renders.",
-  "Harmonious sunlit palette: luminous teal (#0B7A75), bright turquoise (#40E0D0), warm honey gold (#FFB703), soft terracotta (#E07A5F), and crisp fine ink lines.",
-  "Full-bleed 4:3 composition filling the full page edge-to-edge.",
+  "High-craft, joyful, optimistic visual storytelling with crisp silhouettes and intentional lighting — never generic blurry AI art, never dark or dystopian, and NO floating islands.",
+  "Give this volume its own distinctive ART STYLE / MEDIUM, energy, and world pattern (not locked to ligne claire watercolor or desert palettes — explore anime, stylized 3D game diorama, bold digital concept art, HD-2D pixel art, cartoon, risograph, or painterly styles).",
+  "Full-bleed 4:3 composition filling the full page edge-to-edge with ZERO border or margin.",
   "Strictly ZERO text, ZERO letters, ZERO numbers, ZERO labels, and ZERO watermarks.",
 ].join(" ");
 
 function buildClientPrompt(selectedStories: CommitStory[], vibe: string): string {
   const vibeLine = vibe.trim()
     ? `World Setting & Vibe: ${vibe.trim()}`
-    : "World Setting & Vibe: A bright, optimistic panoramic landscape or architectural vista that weaves each creation naturally into one cohesive sunlit world.";
+    : "World Setting & Vibe: Choose a fresh, distinctive architectural or natural setting (e.g., botanical glasshouse, Nordic harbor, alpine railway, architectural cutaway atelier, or twilight lantern pier) that differs from prior volumes.";
   const landmarks = selectedStories
     .map(
       (s, i) =>
         `${i + 1}. [${s.repo_name}] ${s.title} — ${s.hero_landmark || s.explanation}`
     )
     .join("\n");
-  return `${STYLE_PREFIX}\n\n${vibeLine}\n\nWeave these real engineering creations naturally and playfully across distinct areas of the panorama so each one has breathing room:\n${landmarks}`;
+  return `${STYLE_PREFIX}\n\n${vibeLine}\n\nWeave these real engineering creations naturally and playfully across distinct areas of the 4:3 scene so each one has breathing room:\n${landmarks}`;
 }
 
 export default function NewVolumeModal({

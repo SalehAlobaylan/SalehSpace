@@ -28,14 +28,17 @@ import {
   replaceHeroVolumeImage,
   sanitizeBeaconMap,
   saveRepoFetchPolicy,
+  selectHeroVolumeCandidate,
   updateCommitStoryContent,
   updateHeroVolumeMeta,
+  upsertHeroVolumeCandidates,
 } from "@/lib/commitStories";
 import type {
   BeaconMap,
   CommitStory,
   HeroSnapshot,
   HeroStatus,
+  MuralCandidate,
 } from "@/lib/commitStoryTypes";
 import { verifyMcpRequest } from "@/lib/mcpAuth";
 import {
@@ -1607,6 +1610,144 @@ function createSalehSpaceAdminMcpServer() {
         return errorContent(
           err instanceof Error ? err.message : "Automated volume build failed"
         );
+      }
+    }
+  );
+
+  // 19. Manage Volume Mural Candidates (List / Add / Select)
+  server.registerTool(
+    "manage_volume_candidates",
+    {
+      description:
+        "List, attach (via HTTPS imageUrl or <= 3.2 MB imageBase64), or select among multiple mural candidates stored on a Living Mural Volume so the user can inspect and switch between all generated options in Clippings Studio.",
+      inputSchema: {
+        action: z.enum(["list", "add", "select"]),
+        heroId: z.string().optional(),
+        version: z.number().int().positive().optional(),
+        candidateId: z.string().max(40).optional().describe("Candidate ID e.g. 'A', 'B', 'C'"),
+        label: z.string().max(60).optional().describe("Display label e.g. 'Candidate B'"),
+        concept_name: z.string().max(120).optional().describe("Short concept title"),
+        imageUrl: z.string().url().optional(),
+        imageBase64: z.string().optional(),
+        world_prompt: z.string().max(4000).optional(),
+        is_recommended: z.boolean().optional(),
+        score: z.number().min(0).max(100).optional(),
+        verdict: z.string().max(400).optional(),
+        beacons: z
+          .record(
+            z.string(),
+            z.object({
+              x: z.number().min(0).max(1),
+              y: z.number().min(0).max(1),
+              zoom: z.number().min(1.3).max(3.0).optional().default(2.0),
+              source: z.enum(["manual", "vision"]).optional().default("manual"),
+            })
+          )
+          .optional(),
+        autoLocate: z.boolean().optional().default(true),
+      },
+      annotations: { openWorldHint: true },
+    },
+    async ({
+      action,
+      heroId,
+      version,
+      candidateId,
+      label,
+      concept_name,
+      imageUrl,
+      imageBase64,
+      world_prompt,
+      is_recommended,
+      score,
+      verdict,
+      beacons,
+      autoLocate,
+    }) => {
+      try {
+        const { hero, error } = await resolveTargetHero(heroId, version);
+        if (error || !hero) return errorContent(error || "Volume not found.");
+
+        if (action === "list") {
+          return jsonContent({
+            heroId: hero.id,
+            version: hero.version,
+            activeImageUrl: hero.image_url,
+            candidates: hero.world_state_ledger.candidates || [],
+          });
+        }
+
+        if (action === "add") {
+          const id = candidateId?.trim() || `C${(hero.world_state_ledger.candidates?.length || 0) + 1}`;
+          let finalUrl = imageUrl;
+          if (imageBase64 || (imageUrl && !imageUrl.includes(getR2Config()?.publicUrl || "__none__"))) {
+            const loaded = await loadAndValidateMuralImage({ imageUrl, imageBase64 });
+            if (!loaded.ok) return errorContent(loaded.error);
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            const key = `heroes/volume-v${hero.version}-${id.toLowerCase()}-${stamp}.${loaded.ext}`;
+            const stored = await storeStoryImage(key, loaded.bytes, loaded.mimeType);
+            finalUrl = stored.url;
+          }
+          if (!finalUrl) {
+            return errorContent("Provide imageUrl or imageBase64 when action='add'.");
+          }
+          const entry: MuralCandidate = {
+            id,
+            label: label?.trim() || `Candidate ${id}`,
+            concept_name: concept_name?.trim() || `Concept ${id}`,
+            image_url: finalUrl,
+            ...(world_prompt ? { world_prompt } : {}),
+            ...(is_recommended !== undefined ? { is_recommended } : {}),
+            ...(score !== undefined ? { score } : {}),
+            ...(verdict ? { verdict } : {}),
+            ...(beacons ? { beacons: sanitizeBeaconMap(beacons) } : {}),
+          };
+          const updated = await upsertHeroVolumeCandidates(hero.id, [entry]);
+          return jsonContent({
+            ok: true,
+            candidate: entry,
+            candidateCount: updated?.world_state_ledger.candidates?.length ?? 0,
+            hero: updated,
+          });
+        }
+
+        if (!candidateId?.trim()) {
+          return errorContent("candidateId is required when action='select'.");
+        }
+        const existingCands = hero.world_state_ledger.candidates || [];
+        const target = existingCands.find(
+          (c) => c.id === candidateId.trim() || c.label.toLowerCase() === candidateId.trim().toLowerCase()
+        );
+        if (!target) return errorContent(`Candidate "${candidateId}" not found on Vol. ${hero.version}.`);
+
+        let overrideBeacons: BeaconMap | undefined;
+        let locatorProvider = target.beacons && Object.keys(target.beacons).length > 0 ? "saved" : "kept";
+        if ((!target.beacons || Object.keys(target.beacons).length === 0) && autoLocate) {
+          const data = await getAdminClippingsData();
+          const mappedIds = new Set(Object.keys(hero.beacons || {}));
+          const targetStories = mappedIds.size > 0
+            ? data.stories.filter((s) => mappedIds.has(s.id))
+            : data.stories.filter((s) => s.volume_id === hero.id);
+          if (targetStories.length > 0) {
+            const located = await locateBeaconsWithVision(target.image_url, targetStories);
+            if (located.provider !== "fallback-spread") {
+              overrideBeacons = located.beacons;
+              locatorProvider = located.provider;
+            }
+          }
+        }
+
+        const selected = await selectHeroVolumeCandidate(hero.id, target.id, overrideBeacons);
+        if (!selected) return errorContent("Failed to select candidate.");
+        if (selected.hero.status === "published") revalidateClippingsPages();
+        return jsonContent({
+          ok: true,
+          locatorProvider,
+          candidate: selected.candidate,
+          hero: selected.hero,
+        });
+      } catch (err) {
+        return errorContent(err instanceof Error ? err.message : "Failed to manage volume candidates");
       }
     }
   );

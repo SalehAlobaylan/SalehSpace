@@ -5,16 +5,15 @@ import path from "node:path";
 import type { BeaconMap, CommitStory } from "./commitStoryTypes";
 
 const LIGNE_CLAIRE_STYLE_PREFIX = [
-  "Joyful, optimistic, adult editorial illustration in the style of The New Yorker, Monocle magazine, and refined French ligne claire hand-drawn ink linework with warm sunlit watercolor and gouache washes on bright warm ivory paper (#FDF8EE).",
-  "Rich, positive, intelligent storytelling — lively and human, never childish, never crayon or stick-figure art, never dark or dystopian, and NO floating islands and NO 3D renders.",
-  "Harmonious sunlit palette: luminous teal (#0B7A75), bright turquoise (#40E0D0), warm honey gold (#FFB703), soft terracotta (#E07A5F), and crisp fine ink lines.",
-  "Wide 16:9 panoramic composition filling the full page edge-to-edge.",
+  "High-craft, joyful, optimistic visual storytelling with crisp silhouettes and intentional lighting — never generic blurry AI art, never dark or dystopian, and NO floating islands.",
+  "Give this volume its own fresh ART STYLE / MEDIUM and world pattern — do NOT limit every volume to French ligne claire ink-and-watercolor or desert/sandstone palettes. Feel free to explore cinematic anime, stylized 3D isometric indie game diorama, bold digital graphic-novel cutaway, HD-2D pixel art, animated-feature cartoon, mid-century risograph, or painterly concept art.",
+  "Full-bleed 4:3 composition filling the full page edge-to-edge with ZERO border or paper margin.",
   "Strictly ZERO text, ZERO letters, ZERO numbers, ZERO labels, and ZERO watermarks.",
 ].join(" ");
 
 /**
  * Builds a copy-ready Creative Director prompt for a Volume of clippings,
- * allowing an optional freeform theme/vibe override so every Volume stays original.
+ * allowing an optional freeform theme/vibe override so every Volume has its own distinct visual world.
  */
 export function buildVolumeCreativePrompt(
   stories: CommitStory[],
@@ -22,7 +21,7 @@ export function buildVolumeCreativePrompt(
 ): string {
   const vibeLine = customVibe?.trim()
     ? `World Setting & Vibe: ${customVibe.trim()}`
-    : "World Setting & Vibe: A bright, optimistic panoramic landscape or architectural vista that weaves each creation naturally into one cohesive sunlit world.";
+    : "World Setting & Vibe: Choose a fresh, distinctive architectural or natural setting (such as a botanical glasshouse, Nordic fjord harbor, alpine mountain railway, architectural cross-section atelier, or twilight lantern pier) that has NOT been used in earlier volumes.";
 
   const landmarks = stories
     .slice(0, 8)
@@ -32,7 +31,7 @@ export function buildVolumeCreativePrompt(
     )
     .join("\n");
 
-  return `${LIGNE_CLAIRE_STYLE_PREFIX}\n\n${vibeLine}\n\nWeave these real engineering creations naturally and playfully across distinct areas of the panorama so each one has breathing room:\n${landmarks}`;
+  return `${LIGNE_CLAIRE_STYLE_PREFIX}\n\n${vibeLine}\n\nWeave these real engineering creations naturally and playfully across distinct areas of the 4:3 scene so each one has breathing room:\n${landmarks}`;
 }
 
 async function loadImageAsBase64(imageUrl: string): Promise<{ data: string; mimeType: string }> {

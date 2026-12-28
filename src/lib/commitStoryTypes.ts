@@ -70,11 +70,24 @@ export interface WorldLandmark {
   added_at: string;
 }
 
+export interface MuralCandidate {
+  id: string;
+  label: string;
+  concept_name: string;
+  image_url: string;
+  world_prompt?: string | null;
+  is_recommended?: boolean;
+  score?: number;
+  verdict?: string;
+  beacons?: BeaconMap;
+}
+
 export interface WorldStateLedger {
   theme: string;
   zones: string[];
   landmarks: WorldLandmark[];
   summary: string;
+  candidates?: MuralCandidate[];
 }
 
 export interface HeroSnapshot {

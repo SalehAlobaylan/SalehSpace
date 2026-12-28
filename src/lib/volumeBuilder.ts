@@ -17,15 +17,131 @@ import type {
   CommitStory,
   HeroSnapshot,
   HeroStatus,
+  MuralCandidate,
 } from "./commitStoryTypes";
 import { getR2Config, storeStoryImage } from "./storyStorage";
 
-const FULL_BLEED_LIGNE_CLAIRE_STYLE = [
-  "Joyful, optimistic, adult editorial illustration in the style of The New Yorker, Monocle magazine, and refined French ligne claire hand-drawn ink linework with warm sunlit watercolor and gouache washes.",
-  "Harmonious sunlit palette: luminous teal (#0B7A75), bright turquoise (#40E0D0), warm cream and ivory highlights (#FDF8EE), warm honey gold (#FFB703), warm sand, and soft terracotta (#E07A5F) with crisp fine ink lines.",
-  "Full-bleed 4:3 composition extending 100% edge-to-edge with ZERO white/ivory border, ZERO frame, ZERO paper margin, NO floating islands, and NO 3D renders.",
-  "Strictly ZERO text, ZERO letters, ZERO numbers, ZERO compass letters (N/E/S/W), ZERO labels, ZERO signs, and ZERO watermarks anywhere in the image.",
+const FULL_BLEED_CORE_INVARIANTS = [
+  "High-craft, joyful, optimistic visual storytelling with crisp silhouettes and intentional lighting — never generic blurry AI art, never dark or dystopian, and NO floating islands.",
+  "Full-bleed 4:3 composition extending 100% edge-to-edge with ZERO white/ivory border, ZERO frame, and ZERO paper margin.",
+  "Strictly ZERO text, ZERO letters, ZERO numbers, ZERO compass letters (N/E/S/W), ZERO UI HUD, ZERO labels, ZERO signs, and ZERO watermarks anywhere in the image.",
 ].join(" ");
+
+interface WorldPattern {
+  id: string;
+  conceptName: string;
+  artStyle: string;
+  palette: string;
+  setting: string;
+  keywords: string[];
+}
+
+/**
+ * Curated library of genuinely distinct ART STYLES, MEDIUMS, ENERGIES, and WORLDS
+ * so consecutive volumes never feel locked to one drawing style (e.g. ligne claire)
+ * or one biome (e.g. desert/sandstone).
+ */
+const VOLUME_WORLD_PATTERNS: WorldPattern[] = [
+  {
+    id: "anime-sky-atelier",
+    conceptName: "Cinematic Anime Sky-Atelier & Coastal Hillside",
+    artStyle:
+      "Lush cinematic Japanese anime background art (Studio Ghibli / Makoto Shinkai energy) — vibrant cel-shaded architecture, luminous towering cumulus clouds, rich sunlight shafts, and sparkling atmospheric depth.",
+    palette:
+      "Sparkling cerulean sky, crisp cloud white, lush hillside emerald, warm sunlit cedar timber, glowing golden-hour interior windows, and coral-red tile accents.",
+    setting:
+      "A vibrant multi-level sunlit anime hillside inventor's town and glass-walled sky-atelier overlooking a sparkling bay, connected by stepped staircases, cable tracks, and open terraces.",
+    keywords: ["anime", "ghibli", "cel-shaded", "shinkai", "sky-atelier"],
+  },
+  {
+    id: "stylized-3d-game-diorama",
+    conceptName: "Stylized 3D Isometric Indie Game Diorama",
+    artStyle:
+      "Vibrant stylized 3D isometric indie video game art & miniature architectural diorama (Monument Valley / Two Point Campus / modern Nintendo stylized 3D energy) — tactile smooth clay-and-enamel materials, soft global illumination, crisp ambient occlusion, and playful chunky silhouettes.",
+    palette:
+      "Vivid electric turquoise, deep cobalt, warm coral, soft cream enamel, glowing amber lights, and fresh mint greenery.",
+    setting:
+      "A colorful isometric stylized 3D game-world campus built across stepped multi-level platforms, glowing glass walkways, miniature workshops, and playful interactive stations.",
+    keywords: ["isometric", "3d", "game", "diorama", "monument valley", "miniature"],
+  },
+  {
+    id: "digital-graphic-novel-cutaway",
+    conceptName: "Bold Digital Graphic-Novel Multi-Floor Cutaway",
+    artStyle:
+      "Bold modern digital illustration & stylized animated-feature concept art (Spider-Verse / Firewatch / sleek painted vector energy) — crisp graphic silhouettes, dramatic stylized lighting, rich color contrast, and zero muddy ink outlines.",
+    palette:
+      "Deep electric indigo twilight sky, luminous cyan and teal highlights, warm golden-amber interior glow, and punchy coral-orange accents.",
+    setting:
+      "A sleek, high-energy multi-floor cross-section cutaway of a modern creative engineering headquarters glowing warmly against a vibrant twilight sky, with each project living inside its own sharply framed open-fronted room.",
+    keywords: ["digital", "graphic-novel", "spider-verse", "cutaway", "twilight", "vector"],
+  },
+  {
+    id: "hd2d-pixel-art-harbor",
+    conceptName: "Crisp HD-2D Indie Pixel-Art Harbor Town",
+    artStyle:
+      "High-craft modern HD-2D indie game pixel art (Eastward / Octopath Traveler / Stardew architectural craft) — crisp pixel clusters, rich dithered water reflections, warm volumetric glow, and lively miniature charm.",
+    palette:
+      "Deep teal harbor water, warm lantern gold, mossy roof greens, weathered pine timber, brick-red accents, and crisp sky blue.",
+    setting:
+      "A bustling multi-tiered pixel-art coastal craft town with wooden piers, cozy glowing workshops, an elevated rail bridge, a hillside lighthouse observatory, and sunlit market terraces.",
+    keywords: ["pixel", "hd-2d", "16-bit", "eastward", "sprite"],
+  },
+  {
+    id: "cartoon-animated-feature-campus",
+    conceptName: "Playful Animated-Feature Cartoon Invention Campus",
+    artStyle:
+      "Expressive modern 2D animated-feature background art & stylized cartoon illustration (Cartoon Saloon / Pixar 2D concept art energy) — bold sculptural shapes, lively curved architecture, playful proportions, and vibrant gouache-digital color.",
+    palette:
+      "Bright sky azure, sunny lemon-gold, fresh grassy green, playful tangerine, crisp chalk white, and deep navy shadows.",
+    setting:
+      "A joyful, kinetic cartoon invention campus curving around a bright hilltop park with whimsical dome studios, tube slides, rooftop gardens, and bustling open-air workshops.",
+    keywords: ["cartoon", "animated-feature", "whimsical", "pixar 2d", "sculptural"],
+  },
+  {
+    id: "midcentury-risograph-atelier",
+    conceptName: "Mid-Century Modern Risograph & Screenprint World",
+    artStyle:
+      "Bold mid-century modern editorial screenprint & risograph illustration (Charley Harper / vintage travel-poster graphic design energy) — crisp geometric forms, layered flat-color print textures, subtle halftone grain, and joyful graphic clarity.",
+    palette:
+      "Cobalt blue, fluorescent coral, mint teal, warm mustard yellow, forest green, and crisp off-white paper grain.",
+    setting:
+      "A bold, rhythmically composed mid-century modernist science-and-design pavilion complex with sleek cantilevered decks, geometric domes, stylized bridges, and crisp terraced gardens.",
+    keywords: ["risograph", "screenprint", "mid-century", "geometric", "halftone"],
+  },
+  {
+    id: "botanical-ligne-claire-conservatory",
+    conceptName: "Botanical Glasshouse & Rain-Washed Conservatory (Ligne Claire)",
+    artStyle:
+      "Refined adult editorial French ligne claire hand-drawn ink linework with lush watercolor washes (The New Yorker / Monocle editorial craft).",
+    palette:
+      "Lush emerald and viridian botanical greens, misty sage, luminous glass-and-iron teal, warm brass, ivory skylight highlights, and coral blooms.",
+    setting:
+      "An expansive iron-and-glass botanical conservatory complex nestled in terraced emerald gardens, with domed glass pavilions, reflecting lotus pools, elevated brass catwalks, and sunlit studio orangeries.",
+    keywords: ["botanical", "glasshouse", "conservatory", "ligne claire", "emerald"],
+  },
+  {
+    id: "nordic-painted-fjord-shipyard",
+    conceptName: "Painterly Nordic Fjord Harbor & Timber Shipyard",
+    artStyle:
+      "Rich painterly digital gouache & atmospheric concept painting — visible expressive brushwork, crisp Nordic daylight, reflective fjord water, and tactile timber textures.",
+    palette:
+      "Crisp fjord slate-blue, deep spruce green, warm birch cream, weathered cedar, oxidized copper-teal roofs, and signal-red harbor accents.",
+    setting:
+      "A crisp Nordic coastal fjord harbor with stepped timber boathouses, a sunlit shipyard pier, a cliffside lighthouse observatory, red cable ferries, and pine-clad ridges.",
+    keywords: ["nordic", "fjord", "shipyard", "painterly", "gouache"],
+  },
+  {
+    id: "solarpunk-alpine-funicular",
+    conceptName: "Solarpunk Alpine Railway & Glass Conservatory Ridge",
+    artStyle:
+      "Luminous contemporary solarpunk digital concept art — crisp architectural rendering with sunlit glass reflections, lush terraced greenery, and vibrant optimistic sci-fi-craft energy.",
+    palette:
+      "Clear alpine cobalt sky, snow-bright limestone, lush jade hanging gardens, warm cedar, vermilion funicular cars, and gleaming brass.",
+    setting:
+      "A sweeping alpine mountain valley connected by a sleek red funicular and glass-arched viaducts, featuring a high-ridge observatory dome, lakeside engineering pavilions, and sunlit terraced stations.",
+    keywords: ["solarpunk", "alpine", "funicular", "glacier", "viaduct"],
+  },
+];
 
 interface CandidateConcept {
   label: "A" | "B" | "C";
@@ -56,6 +172,7 @@ export interface CandidateCritiqueItem {
     seriesContinuity: number;
   };
   verdict: string;
+  imageUrl?: string;
   error?: string;
 }
 
@@ -125,11 +242,47 @@ function buildFeaturedVolumesMap(
   return map;
 }
 
+function pickDistinctWorldPatterns(
+  previousHeroes: HeroSnapshot[],
+  needed: number
+): WorldPattern[] {
+  const priorCorpus = previousHeroes
+    .filter((h) => h.status !== "archived")
+    .map((h) =>
+      [
+        h.world_prompt || "",
+        h.world_state_ledger?.theme || "",
+        h.world_state_ledger?.summary || "",
+      ]
+        .join(" ")
+        .toLowerCase()
+    )
+    .join(" ");
+
+  // Rotate by existing volume count and prioritize patterns unused in earlier volumes
+  const rotationOffset = (previousHeroes.length * 3) % VOLUME_WORLD_PATTERNS.length;
+  const rotated = [
+    ...VOLUME_WORLD_PATTERNS.slice(rotationOffset),
+    ...VOLUME_WORLD_PATTERNS.slice(0, rotationOffset),
+  ];
+
+  const unused = rotated.filter(
+    (p) => !p.keywords.some((kw) => priorCorpus.includes(kw))
+  );
+  const used = rotated.filter((p) =>
+    p.keywords.some((kw) => priorCorpus.includes(kw))
+  );
+
+  return [...unused, ...used].slice(0, needed);
+}
+
 function buildThreeCandidateConcepts(
   stories: CommitStory[],
+  previousHeroes: HeroSnapshot[],
   customVibe?: string | null,
   count = 3
 ): CandidateConcept[] {
+  const clampedCount = Math.max(1, Math.min(3, count));
   const landmarkList = stories
     .map(
       (s, i) =>
@@ -139,44 +292,48 @@ function buildThreeCandidateConcepts(
     )
     .join("\n");
 
-  const baseSettings: Array<{
-    label: "A" | "B" | "C";
-    conceptName: string;
-    setting: string;
-  }> = [
-    {
-      label: "A",
-      conceptName: customVibe?.trim()
-        ? `Custom: ${customVibe.trim().slice(0, 48)}`
-        : "Sunlit Coastal Terraces & Harbor Promenades",
-      setting: customVibe?.trim()
-        ? `${customVibe.trim()} — arranged with wide spatial separation across distinct terraces, courtyards, and skyline pockets so every landmark sits in its own readable zone.`
-        : "A sunlit Mediterranean-meets-Arabian coastal hillside descending in wide terraced plazas toward a turquoise harbor, with distinct pavilions, arched promenades, hilltop observatories, and bright studio workshops.",
-    },
-    {
-      label: "B",
-      conceptName: "Grand Architectural Courtyard & Canal Citadel",
-      setting:
-        "A grand sunlit architectural citadel woven with turquoise canals, limestone arched bridges, a central glass-domed gateway pavilion, upper-ridge observatory domes, a coastal rail terrace, and open-air drafting & craft studios.",
-    },
-    {
-      label: "C",
-      conceptName: "Highland Observatory Ridge & Garden Viaduct",
-      setting:
-        "A sweeping highland ridge and botanical garden valley linked by a graceful turquoise-and-sand viaduct, sunlit stone watchtowers, terraced courtyard workshops, glass transit halls, and open skyways above the sea.",
-    },
-  ];
+  const labels: Array<"A" | "B" | "C"> = ["A", "B", "C"];
+  const pickedPatterns = pickDistinctWorldPatterns(previousHeroes, clampedCount);
+  const customText = customVibe?.trim() || "";
 
-  return baseSettings.slice(0, Math.max(1, Math.min(3, count))).map((item) => ({
-    ...item,
-    prompt: [
-      FULL_BLEED_LIGNE_CLAIRE_STYLE,
-      `World Setting (${item.conceptName}): ${item.setting}`,
-      `Spread these ${stories.length} real engineering creations evenly across distinct, well-separated visual pockets of the 4:3 scene (upper-left, mid-left, lower-left, upper-center, center, upper-right, mid-right, lower-right) so each landmark can be zoomed cleanly at 2.0x without crowding or overlapping:`,
-      landmarkList,
-      "Keep all artwork strictly text-free (no signs, no map words, no compass letters, no numbers) and full-bleed to all four edges.",
-    ].join("\n\n"),
-  }));
+  const antiDesertRule = customText
+    ? ""
+    : "ANTI-REPETITION RULE: Do NOT depict desert dunes, sandstone citadels, Arabian courtyards, palm oases, or terracotta/sand-dominated palettes — earlier volumes already used that look. Commit 100% to this candidate's distinct biome, architecture, and color atmosphere.";
+
+  return labels.slice(0, clampedCount).map((label, idx) => {
+    const pattern = pickedPatterns[idx % pickedPatterns.length];
+    const useCustom = idx === 0 && Boolean(customText);
+    const conceptName = useCustom
+      ? `Custom: ${customText.slice(0, 48)}`
+      : pattern.conceptName;
+    const setting = useCustom
+      ? `${customText} — arranged with wide spatial separation across distinct architectural and landscape pockets so every landmark sits in its own readable zone.`
+      : pattern.setting;
+    const styleLine = useCustom
+      ? "Choose a fresh, high-craft art style and visual energy that fits this custom direction naturally (not limited to French ligne claire ink-and-watercolor)."
+      : `Art Style & Medium: ${pattern.artStyle}`;
+    const paletteLine = useCustom
+      ? "Choose a cohesive color palette that fits this custom setting naturally (avoid generic desert/sandstone clichés unless explicitly requested)."
+      : `Color Atmosphere: ${pattern.palette}`;
+
+    return {
+      label,
+      conceptName,
+      setting,
+      prompt: [
+        styleLine,
+        FULL_BLEED_CORE_INVARIANTS,
+        paletteLine,
+        `World Setting & Pattern (${conceptName}): ${setting}`,
+        antiDesertRule,
+        `Spread these ${stories.length} real engineering creations evenly across distinct, well-separated visual pockets of the 4:3 scene (upper-left, mid-left, lower-left, upper-center, center, upper-right, mid-right, lower-right) so each landmark can be zoomed cleanly at 2.0x without crowding or overlapping:`,
+        landmarkList,
+        "Keep all artwork strictly text-free (no signs, no map words, no compass letters, no UI HUD, no numbers) and full-bleed to all four edges.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    };
+  });
 }
 
 async function generateImageWithGemini(prompt: string): Promise<{
@@ -372,7 +529,7 @@ async function critiqueCandidatesWithVision(
     .join("\n");
 
   const critiquePrompt = `You are the Creative Director for SalehSpace Living Murals.
-You are inspecting ${generated.length} candidate 4:3 ligne-claire murals (provided in order: ${generated
+You are inspecting ${generated.length} candidate 4:3 murals across distinct art styles and visual energies (provided in order: ${generated
     .map((g) => `Candidate ${g.concept.label}`)
     .join(", ")}) designed to hold ${storyCount} interactive beacons on mobile portrait (~393px) and desktop.
 
@@ -381,9 +538,9 @@ ${labelsList}
 
 Score EVERY candidate from 1 to 10 on:
 1. landmark_separation: Do distinct landmarks have clean spatial separation so ${storyCount} pins won't overlap on mobile?
-2. artifact_cleanliness: Strictly ZERO stray text, fake map lettering, compass letters (N/E/S/W), numbers, or visual distortions. Set has_text_artifacts=true if ANY letters, words, or numbers appear.
+2. artifact_cleanliness: Strictly ZERO stray text, fake map lettering, compass letters (N/E/S/W), UI HUD, numbers, or visual distortions. Set has_text_artifacts=true if ANY letters, words, or numbers appear.
 3. zoom_readability: Will individual pockets look crisp and framed well at 2.0x–2.2x zoom?
-4. series_continuity: Sunlit teal/turquoise/warm-sand/ivory ligne-claire editorial polish and edge-to-edge composition.
+4. series_continuity: High visual craft, bold artistic originality (distinct style/energy rather than repetitive ligne-claire or desert clichés), and clean full-bleed edge-to-edge composition.
 
 CRITICAL RULE: Strongly prefer candidates with has_text_artifacts=false. Pick the strongest overall winner_label (${generated
     .map((g) => `"${g.concept.label}"`)
@@ -664,9 +821,10 @@ export async function buildNextVolumeAutomated(
     }
   }
 
-  // Step 3: Generate 3 distinct compositional candidates in parallel
+  // Step 3: Generate 3 genuinely distinct world patterns & palettes in parallel
   const concepts = buildThreeCandidateConcepts(
     selectedStories,
+    data.heroes,
     options.customVibe,
     candidateCount
   );
@@ -731,17 +889,21 @@ export async function buildNextVolumeAutomated(
     };
   });
 
-  // Step 5: Upload ONLY the winning mural to R2 & Vision-locate beacons
+  // Step 5: Upload ALL generated candidates to R2 so the user can inspect & switch freely in Studio
   const nextVersion = (data.heroes[0]?.version || 0) + 1;
   const volumeLabel = options.volumeLabel?.trim() || `Vol. ${nextVersion}`;
-
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const key = `heroes/volume-v${nextVersion}-${stamp}.${winnerCandidate.ext}`;
-  const stored = await storeStoryImage(
-    key,
-    winnerCandidate.bytes,
-    winnerCandidate.mimeType
+
+  const uploadedByLabel = new Map<"A" | "B" | "C", { url: string; backend: "r2" | "local" }>();
+  await Promise.all(
+    generated.map(async (cand) => {
+      const key = `heroes/volume-v${nextVersion}-${cand.concept.label.toLowerCase()}-${stamp}.${cand.ext}`;
+      const res = await storeStoryImage(key, cand.bytes, cand.mimeType);
+      uploadedByLabel.set(cand.concept.label, res);
+    })
   );
+
+  const stored = uploadedByLabel.get(winnerCandidate.concept.label)!;
 
   let beacons: BeaconMap = {};
   let locatorProvider = "skipped";
@@ -761,6 +923,25 @@ export async function buildNextVolumeAutomated(
     beacons = located.beacons;
   }
 
+  const storedCandidates: MuralCandidate[] = [];
+  for (const item of candidatesSummary) {
+    const up = uploadedByLabel.get(item.label);
+    const gen = generated.find((g) => g.concept.label === item.label);
+    if (!up || !gen) continue;
+    item.imageUrl = up.url;
+    storedCandidates.push({
+      id: item.label,
+      label: `Candidate ${item.label}`,
+      concept_name: item.conceptName,
+      image_url: up.url,
+      world_prompt: gen.concept.prompt,
+      is_recommended: item.isWinner,
+      score: item.totalScore,
+      verdict: item.verdict,
+      beacons: item.isWinner && Object.keys(beacons).length > 0 ? beacons : undefined,
+    });
+  }
+
   const hero = await createHeroVolumeSnapshot({
     image_url: stored.url,
     volume_label: volumeLabel,
@@ -768,6 +949,7 @@ export async function buildNextVolumeAutomated(
     world_prompt: winnerCandidate.concept.prompt,
     beacons,
     stories: selectedStories,
+    candidates: storedCandidates,
   });
 
   const winnerSummary = candidatesSummary.find((c) => c.isWinner)!;
